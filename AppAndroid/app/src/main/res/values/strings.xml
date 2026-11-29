@@ -82,4 +82,10 @@
     <string name="library_tab_artists">Artists</string>
     <string name="library_tab_folders">Folders</string>
     <string name="unknown_album">Unknown album</string>
+    <string name="lyrics_title">Lyrics</string>
+    <string name="lyrics_loading">Searching lyrics…</string>
+    <string name="lyrics_not_found">No lyrics found for this song.</string>
+    <string name="lyrics_retry">Retry</string>
+    <string name="stage_mode">Stage visualizer</string>
+    <string name="stage_tap_hint">Tap visual to switch style</string>
 </resources>

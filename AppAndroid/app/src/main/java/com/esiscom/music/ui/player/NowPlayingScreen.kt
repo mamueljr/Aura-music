@@ -33,8 +33,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -82,6 +84,8 @@ import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
 import com.esiscom.music.data.CoverStyle
 import com.esiscom.music.data.covers.coverUri
+import com.esiscom.music.data.lyrics.LyricsResult
+import com.esiscom.music.data.lyrics.LyricsService
 import com.esiscom.music.ui.components.Artwork
 import com.esiscom.music.ui.components.CoverPickerDialog
 import com.esiscom.music.ui.components.EqualizerBars
@@ -102,10 +106,31 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var pickingCover by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
+    var stageOpen by remember { mutableStateOf(false) }
+    var lyrics by remember { mutableStateOf<LyricsResult?>(null) }
+    var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsReloadTick by remember { mutableIntStateOf(0) }
 
     var styleToastTick by remember { mutableIntStateOf(0) }
     var showStylePill by remember { mutableStateOf(false) }
     val currentStyle = LocalCoverStyle.current
+
+    LaunchedEffect(state.mediaId, showLyrics, lyricsReloadTick) {
+        val id = state.mediaId ?: return@LaunchedEffect
+        if (!showLyrics) return@LaunchedEffect
+        lyricsLoading = true
+        lyrics = LyricsService.fetch(
+            context = app,
+            trackId = id,
+            title = state.title.orEmpty(),
+            artist = state.artist.orEmpty(),
+            album = state.album.orEmpty(),
+            durationMs = state.durationMs,
+            forceRefresh = lyricsReloadTick > 0,
+        )
+        lyricsLoading = false
+    }
 
     LaunchedEffect(styleToastTick) {
         if (styleToastTick > 0) {
@@ -205,14 +230,41 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     )
                 }
                 Text(
-                    text = stringResource(R.string.now_playing).uppercase(),
+                    text = stringResource(if (showLyrics) R.string.lyrics_title else R.string.now_playing).uppercase(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilledTonalIconButton(
+                        onClick = { showLyrics = !showLyrics },
+                        modifier = Modifier.size(38.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (showLyrics) coverColors.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
+                        ),
+                    ) {
+                        Icon(
+                            Icons.Filled.Lyrics,
+                            contentDescription = stringResource(R.string.lyrics_title),
+                            tint = if (showLyrics) coverColors.accent else Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = { stageOpen = true },
+                        modifier = Modifier.size(38.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                        ),
+                    ) {
+                        Icon(
+                            Icons.Filled.Fullscreen,
+                            contentDescription = stringResource(R.string.stage_mode),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     FilledTonalIconButton(
                         onClick = { queueOpen = true },
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(38.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color.White.copy(alpha = 0.08f),
                         ),
@@ -220,12 +272,12 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                         Icon(
                             Icons.AutoMirrored.Filled.QueueMusic,
                             contentDescription = stringResource(R.string.queue_title),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                     FilledTonalIconButton(
                         onClick = { pickingCover = true },
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(38.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color.White.copy(alpha = 0.08f),
                         ),
@@ -233,7 +285,7 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                         Icon(
                             Icons.Filled.ImageSearch,
                             contentDescription = stringResource(R.string.cover_search),
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -241,52 +293,70 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
 
             Spacer(Modifier.height(10.dp))
 
-            Box(
+            AnimatedContent(
+                targetState = showLyrics,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
+                label = "artOrLyrics",
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                val artShape = RoundedCornerShape(24.dp)
-                Artwork(
-                    uri = activeArtwork,
-                    animated = true,
-                    playing = state.isPlaying,
-                    shape = artShape,
-                    modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .aspectRatio(1f)
-                        .graphicsLayer {
-                            scaleX = artScale
-                            scaleY = artScale
-                        }
-                        .shadow(20.dp, artShape, ambientColor = coverColors.accent)
-                        .clip(artShape)
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            app.visualPrefs.cycleStyle()
-                            styleToastTick++
-                        },
-                )
-
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showStylePill,
-                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
-                    exit = fadeOut(tween(220)),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp),
-                ) {
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(50),
+            ) { lyricsVisible ->
+                if (lyricsVisible) {
+                    LyricsView(
+                        lyrics = lyrics,
+                        loading = lyricsLoading,
+                        positionMs = shownPosition,
+                        accentColor = coverColors.accent,
+                        onSeek = { app.player.seekTo(it) },
+                        onRetry = { lyricsReloadTick++ },
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = stringResource(currentStyle.labelRes()),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        val artShape = RoundedCornerShape(24.dp)
+                        Artwork(
+                            uri = activeArtwork,
+                            animated = true,
+                            playing = state.isPlaying,
+                            shape = artShape,
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .aspectRatio(1f)
+                                .graphicsLayer {
+                                    scaleX = artScale
+                                    scaleY = artScale
+                                }
+                                .shadow(20.dp, artShape, ambientColor = coverColors.accent)
+                                .clip(artShape)
+                                .clickable {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    app.visualPrefs.cycleStyle()
+                                    styleToastTick++
+                                },
                         )
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showStylePill,
+                            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
+                            exit = fadeOut(tween(220)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 14.dp),
+                        ) {
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(50),
+                            ) {
+                                Text(
+                                    text = stringResource(currentStyle.labelRes()),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -437,6 +507,20 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     )
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = stageOpen,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(180)),
+        ) {
+            StageVisualizerOverlay(
+                state = state,
+                backdropColor = coverColors.backdrop,
+                onCycleStyle = { app.visualPrefs.cycleStyle() },
+                onTogglePlayPause = { app.player.togglePlayPause() },
+                onClose = { stageOpen = false },
+            )
         }
     }
 }
