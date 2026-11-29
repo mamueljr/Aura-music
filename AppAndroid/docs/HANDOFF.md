@@ -82,15 +82,13 @@ Verificado en un **Xiaomi 2201116SC (veux)**, Android con HyperOS:
 - Espectro de 18 barras bajo la portada alimentado por los niveles reales del audio.
 - Portada automática (iTunes) y selector manual con "usar portada original".
 
-Verificado con `adb shell dumpsys media_session` → `state=3` (`STATE_PLAYING`), posición avanzando
-y sin errores en logcat.
+Verificado con `adb shell dumpsys media_session` → `state=3` (`STATE_PLAYING`), posición avanzando,
+sin errores en logcat y **audio audible confirmado en el dispositivo** tras consumir `inputBuffer`
+en `LevelsProcessor.queueInput`.
 
 ## 5. Qué NO está verificado (importante)
 
-1. **Sonido audible en el dispositivo tras el último arreglo.** El estado del reproductor es
-   correcto y no hay errores, pero el último arreglo del `AudioProcessor` (ver postmortem) no fue
-   confirmado escuchando. **Primera tarea: reproducir una canción y confirmar que se oye.**
-2. **Android Auto.** El código está completo (`MediaLibraryService` con Biblioteca / Playlists /
+1. **Android Auto.** El código está completo (`MediaLibraryService` con Biblioteca / Playlists /
    Favoritos, `automotive_app_desc.xml`, intent-filters de MediaLibraryService y MediaBrowserService)
    y el sistema reconoce el servicio, pero **no se pudo ver la app en el coche**:
    - Android Auto 18.3 del teléfono no tiene la opción "servidor de unidad principal".

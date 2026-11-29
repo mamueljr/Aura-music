@@ -56,11 +56,19 @@ buffer compartido *antes* de que se lea, así que el duplicado pasaba a tener `l
 y se copiaban más bytes de los reales. El resultado: ExoPlayer reproducía (posición avanzando,
 `STATE_PLAYING`, sin errores) pero **en silencio**, porque el relleno eran ceros.
 
-**Paso 2 — el silencio (definitivo).** Tomar la instantánea del tamaño y del contenido antes de
-reciclar el buffer:
+**Paso 2 — copia sin recorte.** Tomar la instantánea del tamaño y del contenido antes de
+reciclar el buffer. Esto eliminó el error de `limit = capacity`, pero aún faltaba consumir el
+buffer de entrada.
+
+**Paso 3 — consumir `inputBuffer` (definitivo).** En `logcat`, `AudioTrack` seguía reportando
+`[audioTrackData][mute]` porque `source = inputBuffer.duplicate()` tiene su propio cursor y
+`inputBuffer.position()` nunca avanzaba. Además, `AudioProcessingPipeline` puede pasar un buffer
+vacío (`EMPTY_BUFFER`). La implementación final ignora buffers vacíos y avanza la posición de
+entrada hasta el límite:
 
 ```kotlin
 override fun queueInput(inputBuffer: ByteBuffer) {
+    if (!inputBuffer.hasRemaining()) return
     val source = inputBuffer.duplicate()
     val size = source.remaining()
     try {
@@ -71,11 +79,12 @@ override fun queueInput(inputBuffer: ByteBuffer) {
     val output = replaceOutputBuffer(size)
     output.put(source)
     output.flip()
+    inputBuffer.position(inputBuffer.limit())
 }
 ```
 
-Así se copian exactamente `size` bytes, tanto si el buffer de salida es el mismo objeto como si
-no, y el audio pasa intacto.
+Así se copian exactamente `size` bytes, `Media3` recibe la confirmación de que el buffer fue
+consumido y el audio se escucha en el dispositivo.
 
 ## Verificación
 

@@ -34,8 +34,9 @@ class LevelsProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        if (!inputBuffer.hasRemaining()) return
         // Snapshot the readable region before touching anything: Media3 may hand
-        // back the same buffer object that replaceOutputBuffer() recycles.
+        // back EMPTY_BUFFER or a recycled buffer.
         val source = inputBuffer.duplicate()
         val size = source.remaining()
         try {
@@ -47,6 +48,7 @@ class LevelsProcessor : BaseAudioProcessor() {
         val output = replaceOutputBuffer(size)
         output.put(source)
         output.flip()
+        inputBuffer.position(inputBuffer.limit())
     }
 
     override fun onFlush() {
