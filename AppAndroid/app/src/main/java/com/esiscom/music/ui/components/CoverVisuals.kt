@@ -30,7 +30,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.esiscom.music.data.CoverStyle
 import com.esiscom.music.player.AudioAnalysis
 import com.esiscom.music.ui.theme.EsiscomBackground
@@ -41,7 +48,76 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
+enum class CoverDisplayMode { COVER, VINYL_LP, ANIMATION }
+
 val LocalCoverStyle = compositionLocalOf { CoverStyle.BARS }
+
+@Composable
+fun SpinningVinylCover(
+    uri: Uri?,
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var angle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (lastNanos != 0L) {
+                    val dt = (now - lastNanos) / 1_000_000_000f
+                    angle = (angle + dt * 42f) % 360f
+                }
+                lastNanos = now
+            }
+        }
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension / 2f * 0.96f
+            rotate(degrees = angle) {
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            Color(0xFF0E0D15),
+                            Color(0xFF25213A),
+                            Color(0xFF0E0D15),
+                            Color(0xFF1E1B2F),
+                            Color(0xFF0E0D15),
+                        ),
+                    ),
+                    radius = radius,
+                )
+                for (groove in 1..4) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.07f),
+                        radius = radius * (1f - groove * 0.08f),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            }
+        }
+        if (uri != null) {
+            AsyncImage(
+                model = uri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize(0.58f)
+                    .clip(CircleShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.11f)
+                .clip(CircleShape)
+                .background(EsiscomBackground)
+                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+        )
+    }
+}
 
 @Composable
 fun CoverFallback(style: CoverStyle, playing: Boolean, modifier: Modifier = Modifier) {

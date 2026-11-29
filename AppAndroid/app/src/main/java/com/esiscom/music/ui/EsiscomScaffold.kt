@@ -93,6 +93,7 @@ private fun MainScaffold(app: EsiscomApp) {
     LaunchedEffect(playerState.mediaId) {
         val id = playerState.mediaId ?: return@LaunchedEffect
         val title = playerState.title ?: return@LaunchedEffect
+        app.userData.recordPlay(id)
         if (id in attemptedCovers || id in coverOverrides) return@LaunchedEffect
         attemptedCovers += id
         autoCover(app, app.userData, id, title, playerState.artist.orEmpty())

@@ -13,6 +13,10 @@ class UserDataRepository(private val dao: UserDataDao) {
         covers.associate { it.trackId to it.localPath }
     }
 
+    val recentTrackIds: Flow<List<Long>> = dao.recentHistory().map { list ->
+        list.map { it.trackId }
+    }
+
     fun playlist(id: Long): Flow<PlaylistEntity?> = dao.playlist(id)
 
     fun playlistTrackIds(playlistId: Long): Flow<List<Long>> = dao.playlistTrackIds(playlistId)
@@ -38,4 +42,15 @@ class UserDataRepository(private val dao: UserDataDao) {
         dao.upsertCover(CoverEntity(trackId, localPath))
 
     suspend fun removeCover(trackId: Long) = dao.deleteCover(trackId)
+
+    suspend fun recordPlay(trackId: Long) {
+        val current = dao.historyFor(trackId)
+        dao.upsertHistory(
+            PlayHistoryEntity(
+                trackId = trackId,
+                playCount = (current?.playCount ?: 0) + 1,
+                lastPlayedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
 }

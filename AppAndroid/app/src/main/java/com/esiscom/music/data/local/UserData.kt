@@ -51,6 +51,13 @@ data class CoverEntity(
     val localPath: String,
 )
 
+@Entity(tableName = "play_history")
+data class PlayHistoryEntity(
+    @PrimaryKey val trackId: Long,
+    val playCount: Int,
+    val lastPlayedAt: Long,
+)
+
 @Dao
 interface UserDataDao {
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
@@ -94,11 +101,26 @@ interface UserDataDao {
 
     @Query("DELETE FROM covers WHERE trackId = :trackId")
     suspend fun deleteCover(trackId: Long)
+
+    @Query("SELECT * FROM play_history ORDER BY lastPlayedAt DESC LIMIT 20")
+    fun recentHistory(): Flow<List<PlayHistoryEntity>>
+
+    @Query("SELECT * FROM play_history WHERE trackId = :trackId")
+    suspend fun historyFor(trackId: Long): PlayHistoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHistory(entry: PlayHistoryEntity)
 }
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, CoverEntity::class],
-    version = 2,
+    entities = [
+        PlaylistEntity::class,
+        PlaylistTrackEntity::class,
+        FavoriteEntity::class,
+        CoverEntity::class,
+        PlayHistoryEntity::class,
+    ],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -108,5 +130,11 @@ abstract class AppDatabase : RoomDatabase() {
 val MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `covers` (`trackId` INTEGER NOT NULL, `localPath` TEXT NOT NULL, PRIMARY KEY(`trackId`))")
+    }
+}
+
+val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `play_history` (`trackId` INTEGER NOT NULL, `playCount` INTEGER NOT NULL, `lastPlayedAt` INTEGER NOT NULL, PRIMARY KEY(`trackId`))")
     }
 }

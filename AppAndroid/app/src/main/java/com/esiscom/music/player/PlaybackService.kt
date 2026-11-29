@@ -55,12 +55,19 @@ class PlaybackService : MediaLibraryService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                AudioEffectsManager.attach(audioSessionId)
+            }
+        })
+        AudioEffectsManager.attach(player.audioSessionId)
         librarySession = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = librarySession
 
     override fun onDestroy() {
+        AudioEffectsManager.release()
         librarySession?.run {
             player.release()
             release()

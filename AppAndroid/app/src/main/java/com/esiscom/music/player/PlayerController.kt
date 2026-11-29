@@ -10,9 +10,15 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.esiscom.music.data.Track
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class PlayerState(
     val mediaId: Long? = null,
@@ -42,6 +48,12 @@ class PlayerController(context: Context) {
 
     private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
     val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
+
+    private val _sleepTimerRemainingMs = MutableStateFlow<Long?>(null)
+    val sleepTimerRemainingMs: StateFlow<Long?> = _sleepTimerRemainingMs.asStateFlow()
+
+    private val sleepScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var sleepJob: Job? = null
 
     private var controller: MediaController? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
@@ -122,6 +134,31 @@ class PlayerController(context: Context) {
     }
 
     fun currentPositionMs(): Long = controller?.currentPosition ?: 0L
+
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        if (minutes == null || minutes <= 0) {
+            _sleepTimerRemainingMs.value = null
+            controller?.volume = 1f
+            return
+        }
+        val totalMs = minutes * 60_000L
+        _sleepTimerRemainingMs.value = totalMs
+        sleepJob = sleepScope.launch {
+            var remaining = totalMs
+            while (remaining > 0L) {
+                delay(1000L)
+                remaining -= 1000L
+                _sleepTimerRemainingMs.value = remaining.coerceAtLeast(0L)
+                if (remaining in 1L..3000L) {
+                    controller?.volume = (remaining / 3000f).coerceIn(0.05f, 1f)
+                }
+            }
+            controller?.pause()
+            controller?.volume = 1f
+            _sleepTimerRemainingMs.value = null
+        }
+    }
 
     private fun withController(block: (MediaController) -> Unit) {
         val c = controller

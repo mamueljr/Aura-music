@@ -10,6 +10,8 @@
 app/build
 *.jks
 *.keystore
+keystore.properties
+keystore/
 
 # Kotlin
 .kotlin/

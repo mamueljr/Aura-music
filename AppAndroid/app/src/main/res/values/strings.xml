@@ -88,4 +88,14 @@
     <string name="lyrics_retry">Retry</string>
     <string name="stage_mode">Stage visualizer</string>
     <string name="stage_tap_hint">Tap visual to switch style</string>
+    <string name="cover_mode_original">Original cover</string>
+    <string name="cover_mode_vinyl_lp">LP Vinyl</string>
+    <string name="home_recent">Recently played</string>
+    <string name="home_groups">Your collections</string>
+    <string name="audio_effects_title">Sound &amp; Timer</string>
+    <string name="eq_enable">Equalizer</string>
+    <string name="eq_bass_boost">Bass boost</string>
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
 </resources>

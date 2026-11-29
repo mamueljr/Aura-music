@@ -44,17 +44,20 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +67,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +91,7 @@ import com.esiscom.music.data.covers.coverUri
 import com.esiscom.music.data.lyrics.LyricsResult
 import com.esiscom.music.data.lyrics.LyricsService
 import com.esiscom.music.ui.components.Artwork
+import com.esiscom.music.ui.components.CoverDisplayMode
 import com.esiscom.music.ui.components.CoverPickerDialog
 import com.esiscom.music.ui.components.EqualizerBars
 import com.esiscom.music.ui.components.LocalCoverStyle
@@ -106,15 +111,26 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var pickingCover by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
+    var effectsOpen by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var stageOpen by remember { mutableStateOf(false) }
     var lyrics by remember { mutableStateOf<LyricsResult?>(null) }
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsReloadTick by remember { mutableIntStateOf(0) }
 
+    var displayMode by rememberSaveable { mutableStateOf(CoverDisplayMode.COVER) }
+    var animStepsRemaining by remember { mutableIntStateOf(0) }
     var styleToastTick by remember { mutableIntStateOf(0) }
+    var pillLabelRes by remember { mutableIntStateOf(R.string.cover_mode_original) }
     var showStylePill by remember { mutableStateOf(false) }
     val currentStyle = LocalCoverStyle.current
+
+    LaunchedEffect(state.mediaId) {
+        if (displayMode == CoverDisplayMode.ANIMATION) {
+            displayMode = CoverDisplayMode.COVER
+            animStepsRemaining = 0
+        }
+    }
 
     LaunchedEffect(state.mediaId, showLyrics, lyricsReloadTick) {
         val id = state.mediaId ?: return@LaunchedEffect
@@ -181,6 +197,10 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
         QueueSheet(app = app, onDismiss = { queueOpen = false })
     }
 
+    if (effectsOpen) {
+        AudioEffectsSheet(app = app, onDismiss = { effectsOpen = false })
+    }
+
     val backdrop = Brush.verticalGradient(
         colors = listOf(
             coverColors.backdrop,
@@ -189,338 +209,385 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
         ),
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { translationY = dragOffset.coerceAtLeast(0f) }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (dragOffset > 180f) onClose()
-                        dragOffset = 0f
-                    },
-                    onDragCancel = { dragOffset = 0f },
-                    onVerticalDrag = { _, dragAmount ->
-                        if (dragAmount > 0 || dragOffset > 0f) {
-                            dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
-                        }
-                    },
-                )
-            }
-            .background(backdrop)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        Column(
+    val mutedWhite = Color.White.copy(alpha = 0.72f)
+
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .graphicsLayer { translationY = dragOffset.coerceAtLeast(0f) }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (dragOffset > 180f) onClose()
+                            dragOffset = 0f
+                        },
+                        onDragCancel = { dragOffset = 0f },
+                        onVerticalDrag = { _, dragAmount ->
+                            if (dragAmount > 0 || dragOffset > 0f) {
+                                dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
+                            }
+                        },
+                    )
+                }
+                .background(backdrop)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Filled.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.player_close),
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
-                Text(
-                    text = stringResource(if (showLyrics) R.string.lyrics_title else R.string.now_playing).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilledTonalIconButton(
-                        onClick = { showLyrics = !showLyrics },
-                        modifier = Modifier.size(38.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (showLyrics) coverColors.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
-                        ),
-                    ) {
-                        Icon(
-                            Icons.Filled.Lyrics,
-                            contentDescription = stringResource(R.string.lyrics_title),
-                            tint = if (showLyrics) coverColors.accent else Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = { stageOpen = true },
-                        modifier = Modifier.size(38.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                        ),
-                    ) {
-                        Icon(
-                            Icons.Filled.Fullscreen,
-                            contentDescription = stringResource(R.string.stage_mode),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = { queueOpen = true },
-                        modifier = Modifier.size(38.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                        ),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.QueueMusic,
-                            contentDescription = stringResource(R.string.queue_title),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = { pickingCover = true },
-                        modifier = Modifier.size(38.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                        ),
-                    ) {
-                        Icon(
-                            Icons.Filled.ImageSearch,
-                            contentDescription = stringResource(R.string.cover_search),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            AnimatedContent(
-                targetState = showLyrics,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
-                label = "artOrLyrics",
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) { lyricsVisible ->
-                if (lyricsVisible) {
-                    LyricsView(
-                        lyrics = lyrics,
-                        loading = lyricsLoading,
-                        positionMs = shownPosition,
-                        accentColor = coverColors.accent,
-                        onSeek = { app.player.seekTo(it) },
-                        onRetry = { lyricsReloadTick++ },
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val artShape = RoundedCornerShape(24.dp)
-                        Artwork(
-                            uri = activeArtwork,
-                            animated = true,
-                            playing = state.isPlaying,
-                            shape = artShape,
-                            modifier = Modifier
-                                .fillMaxWidth(0.92f)
-                                .aspectRatio(1f)
-                                .graphicsLayer {
-                                    scaleX = artScale
-                                    scaleY = artScale
-                                }
-                                .shadow(20.dp, artShape, ambientColor = coverColors.accent)
-                                .clip(artShape)
-                                .clickable {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    app.visualPrefs.cycleStyle()
-                                    styleToastTick++
-                                },
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.player_close),
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp),
                         )
-
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showStylePill,
-                            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
-                            exit = fadeOut(tween(220)),
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 14.dp),
+                    }
+                    Text(
+                        text = stringResource(if (showLyrics) R.string.lyrics_title else R.string.now_playing).uppercase(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = mutedWhite,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilledTonalIconButton(
+                            onClick = { showLyrics = !showLyrics },
+                            modifier = Modifier.size(36.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = if (showLyrics) coverColors.accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f),
+                                contentColor = if (showLyrics) coverColors.accent else Color.White,
+                            ),
                         ) {
-                            Surface(
-                                color = Color.Black.copy(alpha = 0.72f),
-                                shape = RoundedCornerShape(50),
+                            Icon(
+                                Icons.Filled.Lyrics,
+                                contentDescription = stringResource(R.string.lyrics_title),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        FilledTonalIconButton(
+                            onClick = { stageOpen = true },
+                            modifier = Modifier.size(36.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.Filled.Fullscreen,
+                                contentDescription = stringResource(R.string.stage_mode),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                        FilledTonalIconButton(
+                            onClick = { effectsOpen = true },
+                            modifier = Modifier.size(36.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.Filled.Tune,
+                                contentDescription = stringResource(R.string.audio_effects_title),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        FilledTonalIconButton(
+                            onClick = { queueOpen = true },
+                            modifier = Modifier.size(36.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.QueueMusic,
+                                contentDescription = stringResource(R.string.queue_title),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        FilledTonalIconButton(
+                            onClick = { pickingCover = true },
+                            modifier = Modifier.size(36.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.Filled.ImageSearch,
+                                contentDescription = stringResource(R.string.cover_search),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                AnimatedContent(
+                    targetState = showLyrics,
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
+                    label = "artOrLyrics",
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) { lyricsVisible ->
+                    if (lyricsVisible) {
+                        LyricsView(
+                            lyrics = lyrics,
+                            loading = lyricsLoading,
+                            positionMs = shownPosition,
+                            accentColor = coverColors.accent,
+                            onSeek = { app.player.seekTo(it) },
+                            onRetry = { lyricsReloadTick++ },
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val artShape = RoundedCornerShape(24.dp)
+                            Artwork(
+                                uri = activeArtwork,
+                                animated = true,
+                                playing = state.isPlaying,
+                                displayMode = displayMode,
+                                shape = artShape,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.92f)
+                                    .aspectRatio(1f)
+                                    .graphicsLayer {
+                                        scaleX = artScale
+                                        scaleY = artScale
+                                    }
+                                    .shadow(20.dp, artShape, ambientColor = coverColors.accent)
+                                    .clip(artShape)
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        when (displayMode) {
+                                            CoverDisplayMode.COVER -> {
+                                                displayMode = CoverDisplayMode.VINYL_LP
+                                                pillLabelRes = R.string.cover_mode_vinyl_lp
+                                            }
+                                            CoverDisplayMode.VINYL_LP -> {
+                                                displayMode = CoverDisplayMode.ANIMATION
+                                                animStepsRemaining = CoverStyle.entries.size - 1
+                                                pillLabelRes = currentStyle.labelRes()
+                                            }
+                                            CoverDisplayMode.ANIMATION -> {
+                                                if (animStepsRemaining > 0) {
+                                                    app.visualPrefs.cycleStyle()
+                                                    val next = CoverStyle.entries[(CoverStyle.entries.indexOf(currentStyle) + 1) % CoverStyle.entries.size]
+                                                    animStepsRemaining--
+                                                    pillLabelRes = next.labelRes()
+                                                } else {
+                                                    displayMode = CoverDisplayMode.COVER
+                                                    pillLabelRes = R.string.cover_mode_original
+                                                }
+                                            }
+                                        }
+                                        styleToastTick++
+                                    },
+                            )
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showStylePill,
+                                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
+                                exit = fadeOut(tween(220)),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 14.dp),
                             ) {
-                                Text(
-                                    text = stringResource(currentStyle.labelRes()),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                )
+                                Surface(
+                                    color = Color.Black.copy(alpha = 0.72f),
+                                    shape = RoundedCornerShape(50),
+                                ) {
+                                    Text(
+                                        text = stringResource(pillLabelRes),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(14.dp))
 
-            EqualizerBars(
-                count = 20,
-                playing = state.isPlaying,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(38.dp),
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.title.orEmpty(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = state.artist ?: stringResource(R.string.unknown_artist),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        if (mediaId != null) scope.launch { app.userData.setFavorite(mediaId, !isFavorite) }
-                    },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = stringResource(
-                            if (isFavorite) R.string.action_favorite_remove else R.string.action_favorite_add,
-                        ),
-                        tint = if (isFavorite) coverColors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Slider(
-                value = shownPosition.toFloat(),
-                onValueChange = { seeking = it.toLong() },
-                onValueChangeFinished = {
-                    seeking?.let { app.player.seekTo(it) }
-                    seeking = null
-                },
-                valueRange = 0f..duration.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = coverColors.accent,
-                    activeTrackColor = coverColors.accent,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.14f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = formatTime(shownPosition),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                EqualizerBars(
+                    count = 20,
+                    playing = state.isPlaying,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp),
                 )
-                Text(
-                    text = formatTime(state.durationMs),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
 
-            Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(18.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { app.player.toggleShuffle() }, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Filled.Shuffle,
-                        contentDescription = stringResource(R.string.player_shuffle),
-                        tint = if (state.shuffle) coverColors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        Icons.Filled.SkipPrevious,
-                        contentDescription = stringResource(R.string.player_previous),
-                        modifier = Modifier.size(36.dp),
-                    )
-                }
-                FilledIconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        app.player.togglePlayPause()
-                    },
-                    shape = CircleShape,
-                    modifier = Modifier.size(76.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AnimatedContent(
-                        targetState = state.isPlaying,
-                        transitionSpec = {
-                            (fadeIn(tween(160)) + scaleIn(initialScale = 0.6f))
-                                .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.6f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = state.title.orEmpty(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = state.artist ?: stringResource(R.string.unknown_artist),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = mutedWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (mediaId != null) scope.launch { app.userData.setFavorite(mediaId, !isFavorite) }
                         },
-                        label = "playPause",
-                    ) { playing ->
+                        modifier = Modifier.size(48.dp),
+                    ) {
                         Icon(
-                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                             contentDescription = stringResource(
-                                if (playing) R.string.player_pause else R.string.player_play,
+                                if (isFavorite) R.string.action_favorite_remove else R.string.action_favorite_add,
                             ),
-                            modifier = Modifier.size(42.dp),
+                            tint = if (isFavorite) coverColors.accent else mutedWhite,
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 }
-                IconButton(onClick = { app.player.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        Icons.Filled.SkipNext,
-                        contentDescription = stringResource(R.string.player_next),
-                        modifier = Modifier.size(36.dp),
+
+                Spacer(Modifier.height(8.dp))
+
+                Slider(
+                    value = shownPosition.toFloat(),
+                    onValueChange = { seeking = it.toLong() },
+                    onValueChangeFinished = {
+                        seeking?.let { app.player.seekTo(it) }
+                        seeking = null
+                    },
+                    valueRange = 0f..duration.toFloat(),
+                    colors = SliderDefaults.colors(
+                        thumbColor = coverColors.accent,
+                        activeTrackColor = coverColors.accent,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        text = formatTime(shownPosition),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = mutedWhite,
+                    )
+                    Text(
+                        text = formatTime(state.durationMs),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = mutedWhite,
                     )
                 }
-                IconButton(onClick = { app.player.cycleRepeat() }, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                        contentDescription = stringResource(R.string.player_repeat),
-                        tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else coverColors.accent,
-                        modifier = Modifier.size(24.dp),
-                    )
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { app.player.toggleShuffle() }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Filled.Shuffle,
+                            contentDescription = stringResource(R.string.player_shuffle),
+                            tint = if (state.shuffle) coverColors.accent else mutedWhite,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            Icons.Filled.SkipPrevious,
+                            contentDescription = stringResource(R.string.player_previous),
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
+                    FilledIconButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            app.player.togglePlayPause()
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.size(76.dp),
+                    ) {
+                        AnimatedContent(
+                            targetState = state.isPlaying,
+                            transitionSpec = {
+                                (fadeIn(tween(160)) + scaleIn(initialScale = 0.6f))
+                                    .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.6f))
+                            },
+                            label = "playPause",
+                        ) { playing ->
+                            Icon(
+                                imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(
+                                    if (playing) R.string.player_pause else R.string.player_play,
+                                ),
+                                modifier = Modifier.size(42.dp),
+                            )
+                        }
+                    }
+                    IconButton(onClick = { app.player.next() }, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            Icons.Filled.SkipNext,
+                            contentDescription = stringResource(R.string.player_next),
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
+                    IconButton(onClick = { app.player.cycleRepeat() }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                            contentDescription = stringResource(R.string.player_repeat),
+                            tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) mutedWhite else coverColors.accent,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
             }
-        }
 
-        AnimatedVisibility(
-            visible = stageOpen,
-            enter = fadeIn(tween(220)),
-            exit = fadeOut(tween(180)),
-        ) {
-            StageVisualizerOverlay(
-                state = state,
-                backdropColor = coverColors.backdrop,
-                onCycleStyle = { app.visualPrefs.cycleStyle() },
-                onTogglePlayPause = { app.player.togglePlayPause() },
-                onClose = { stageOpen = false },
-            )
+            AnimatedVisibility(
+                visible = stageOpen,
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(180)),
+            ) {
+                StageVisualizerOverlay(
+                    state = state,
+                    backdropColor = coverColors.backdrop,
+                    onCycleStyle = { app.visualPrefs.cycleStyle() },
+                    onTogglePlayPause = { app.player.togglePlayPause() },
+                    onClose = { stageOpen = false },
+                )
+            }
         }
     }
 }

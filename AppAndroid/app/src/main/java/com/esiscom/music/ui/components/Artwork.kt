@@ -28,6 +28,7 @@ fun Artwork(
     modifier: Modifier = Modifier,
     animated: Boolean = false,
     playing: Boolean = false,
+    displayMode: CoverDisplayMode = CoverDisplayMode.COVER,
     shape: Shape = RoundedCornerShape(12.dp),
 ) {
     val style = LocalCoverStyle.current
@@ -44,23 +45,37 @@ fun Artwork(
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        if (animated) {
-            CoverFallback(style = style, playing = playing, modifier = Modifier.fillMaxSize())
-        } else {
-            Icon(
-                imageVector = Icons.Filled.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.fillMaxSize(0.42f),
-            )
-        }
-        if (uri != null) {
-            AsyncImage(
-                model = uri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+        when {
+            displayMode == CoverDisplayMode.VINYL_LP && uri != null -> {
+                SpinningVinylCover(
+                    uri = uri,
+                    playing = playing,
+                    modifier = Modifier.fillMaxSize(0.92f),
+                )
+            }
+            displayMode == CoverDisplayMode.ANIMATION -> {
+                CoverFallback(style = style, playing = playing, modifier = Modifier.fillMaxSize())
+            }
+            else -> {
+                if (animated) {
+                    CoverFallback(style = style, playing = playing, modifier = Modifier.fillMaxSize())
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.MusicNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxSize(0.42f),
+                    )
+                }
+                if (uri != null) {
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
 }
