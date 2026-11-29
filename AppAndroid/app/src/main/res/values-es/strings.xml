@@ -74,4 +74,12 @@
     <string name="cover_download_error">No se pudo descargar la portada. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="cover_title_only">Solo título</string>
     <string name="cover_reset">Usar portada original</string>
+    <string name="action_play_next">Reproducir siguiente</string>
+    <string name="queue_title">A continuación</string>
+    <string name="queue_empty">La cola está vacía.</string>
+    <string name="library_tab_songs">Canciones</string>
+    <string name="library_tab_albums">Álbumes</string>
+    <string name="library_tab_artists">Artistas</string>
+    <string name="library_tab_folders">Carpetas</string>
+    <string name="unknown_album">Álbum desconocido</string>
 </resources>

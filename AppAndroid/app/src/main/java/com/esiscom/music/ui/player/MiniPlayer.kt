@@ -3,6 +3,7 @@ package com.esiscom.music.ui.player
 import android.net.Uri
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +45,7 @@ import com.esiscom.music.R
 import com.esiscom.music.player.PlayerState
 import com.esiscom.music.ui.components.Artwork
 import com.esiscom.music.ui.components.PlayingBars
+import com.esiscom.music.ui.theme.rememberCoverColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -50,9 +56,13 @@ fun MiniPlayer(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
+    onPrevious: () -> Unit = {},
 ) {
     val title = state.title ?: return
     var progress by remember(state.mediaId) { mutableFloatStateOf(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val haptics = LocalHapticFeedback.current
+    val coverColors = rememberCoverColors(artwork)
 
     LaunchedEffect(state.mediaId, state.isPlaying, state.durationMs) {
         val duration = state.durationMs.coerceAtLeast(1L)
@@ -71,7 +81,27 @@ fun MiniPlayer(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .graphicsLayer { translationX = dragX * 0.35f }
+            .pointerInput(state.mediaId) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            dragX < -90f -> {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onNext()
+                            }
+                            dragX > 90f -> {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onPrevious()
+                            }
+                        }
+                        dragX = 0f
+                    },
+                    onDragCancel = { dragX = 0f },
+                    onHorizontalDrag = { _, amount -> dragX += amount },
+                )
+            }
+            .border(1.dp, coverColors.accent.copy(alpha = 0.25f), shape)
             .clip(shape),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -80,7 +110,7 @@ fun MiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.5.dp),
-                color = MaterialTheme.colorScheme.secondary,
+                color = coverColors.accent,
                 trackColor = Color.White.copy(alpha = 0.08f),
             )
             Row(
@@ -122,7 +152,7 @@ fun MiniPlayer(
                     }
                     PlayingBars(
                         playing = state.isPlaying,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = coverColors.accent,
                         modifier = Modifier.size(width = 16.dp, height = 16.dp),
                     )
                     Spacer(Modifier.width(4.dp))

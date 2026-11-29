@@ -1,6 +1,7 @@
 package com.esiscom.music.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -12,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.ImageSearch
@@ -47,11 +50,14 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +70,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,13 +80,16 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
+import com.esiscom.music.data.CoverStyle
 import com.esiscom.music.data.covers.coverUri
 import com.esiscom.music.ui.components.Artwork
 import com.esiscom.music.ui.components.CoverPickerDialog
 import com.esiscom.music.ui.components.EqualizerBars
+import com.esiscom.music.ui.components.LocalCoverStyle
 import com.esiscom.music.ui.components.formatTime
 import com.esiscom.music.ui.theme.EsiscomBackground
 import com.esiscom.music.ui.theme.EsiscomSurface
+import com.esiscom.music.ui.theme.rememberCoverColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -87,7 +99,21 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
     val favoriteIds by app.userData.favoriteIds.collectAsState(initial = emptySet())
     val scope = rememberCoroutineScope()
     val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    val haptics = LocalHapticFeedback.current
     var pickingCover by remember { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+
+    var styleToastTick by remember { mutableIntStateOf(0) }
+    var showStylePill by remember { mutableStateOf(false) }
+    val currentStyle = LocalCoverStyle.current
+
+    LaunchedEffect(styleToastTick) {
+        if (styleToastTick > 0) {
+            showStylePill = true
+            delay(1300)
+            showStylePill = false
+        }
+    }
 
     var position by remember { mutableLongStateOf(0L) }
     var seeking by remember { mutableStateOf<Long?>(null) }
@@ -105,10 +131,15 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
         label = "artScale",
     )
 
+    val activeArtwork = covers.coverUri(state.mediaId) ?: state.artworkUri
+    val coverColors = rememberCoverColors(activeArtwork)
+
     val duration = state.durationMs.coerceAtLeast(1L)
     val shownPosition = (seeking ?: position).coerceIn(0L, duration)
     val mediaId = state.mediaId
     val isFavorite = mediaId != null && mediaId in favoriteIds
+
+    var dragOffset by remember { mutableFloatStateOf(0f) }
 
     if (pickingCover && mediaId != null) {
         CoverPickerDialog(
@@ -121,9 +152,13 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
         )
     }
 
+    if (queueOpen) {
+        QueueSheet(app = app, onDismiss = { queueOpen = false })
+    }
+
     val backdrop = Brush.verticalGradient(
         colors = listOf(
-            Color(0xFF211842),
+            coverColors.backdrop,
             EsiscomSurface,
             EsiscomBackground,
         ),
@@ -132,6 +167,21 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { translationY = dragOffset.coerceAtLeast(0f) }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (dragOffset > 180f) onClose()
+                        dragOffset = 0f
+                    },
+                    onDragCancel = { dragOffset = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        if (dragAmount > 0 || dragOffset > 0f) {
+                            dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
+                        }
+                    },
+                )
+            }
             .background(backdrop)
             .statusBarsPadding()
             .navigationBarsPadding(),
@@ -159,22 +209,37 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FilledTonalIconButton(
-                    onClick = { pickingCover = true },
-                    modifier = Modifier.size(44.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                    ),
-                ) {
-                    Icon(
-                        Icons.Filled.ImageSearch,
-                        contentDescription = stringResource(R.string.cover_search),
-                        modifier = Modifier.size(22.dp),
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilledTonalIconButton(
+                        onClick = { queueOpen = true },
+                        modifier = Modifier.size(42.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                        ),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.QueueMusic,
+                            contentDescription = stringResource(R.string.queue_title),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = { pickingCover = true },
+                        modifier = Modifier.size(42.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                        ),
+                    ) {
+                        Icon(
+                            Icons.Filled.ImageSearch,
+                            contentDescription = stringResource(R.string.cover_search),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             Box(
                 modifier = Modifier
@@ -184,7 +249,7 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
             ) {
                 val artShape = RoundedCornerShape(24.dp)
                 Artwork(
-                    uri = covers.coverUri(state.mediaId) ?: state.artworkUri,
+                    uri = activeArtwork,
                     animated = true,
                     playing = state.isPlaying,
                     shape = artShape,
@@ -195,10 +260,35 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                             scaleX = artScale
                             scaleY = artScale
                         }
-                        .shadow(20.dp, artShape, ambientColor = MaterialTheme.colorScheme.primary)
+                        .shadow(20.dp, artShape, ambientColor = coverColors.accent)
                         .clip(artShape)
-                        .clickable { app.visualPrefs.cycleStyle() },
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            app.visualPrefs.cycleStyle()
+                            styleToastTick++
+                        },
                 )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showStylePill,
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.9f),
+                    exit = fadeOut(tween(220)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp),
+                ) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text(
+                            text = stringResource(currentStyle.labelRes()),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -236,6 +326,7 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                 }
                 IconButton(
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (mediaId != null) scope.launch { app.userData.setFavorite(mediaId, !isFavorite) }
                     },
                     modifier = Modifier.size(48.dp),
@@ -245,7 +336,7 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                         contentDescription = stringResource(
                             if (isFavorite) R.string.action_favorite_remove else R.string.action_favorite_add,
                         ),
-                        tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isFavorite) coverColors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(28.dp),
                     )
                 }
@@ -262,8 +353,8 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                 },
                 valueRange = 0f..duration.toFloat(),
                 colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.secondary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    thumbColor = coverColors.accent,
+                    activeTrackColor = coverColors.accent,
                     inactiveTrackColor = Color.White.copy(alpha = 0.14f),
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -294,7 +385,7 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     Icon(
                         Icons.Filled.Shuffle,
                         contentDescription = stringResource(R.string.player_shuffle),
-                        tint = if (state.shuffle) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (state.shuffle) coverColors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -306,7 +397,10 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     )
                 }
                 FilledIconButton(
-                    onClick = { app.player.togglePlayPause() },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        app.player.togglePlayPause()
+                    },
                     shape = CircleShape,
                     modifier = Modifier.size(76.dp),
                 ) {
@@ -338,11 +432,18 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     Icon(
                         imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                         contentDescription = stringResource(R.string.player_repeat),
-                        tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary,
+                        tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else coverColors.accent,
                         modifier = Modifier.size(24.dp),
                     )
                 }
             }
         }
     }
+}
+
+private fun CoverStyle.labelRes(): Int = when (this) {
+    CoverStyle.BARS -> R.string.style_bars
+    CoverStyle.EQUALIZER -> R.string.style_equalizer
+    CoverStyle.PULSE -> R.string.style_pulse
+    CoverStyle.VINYL -> R.string.style_vinyl
 }

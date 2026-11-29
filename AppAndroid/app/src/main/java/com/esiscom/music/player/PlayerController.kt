@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.esiscom.music.data.Track
@@ -23,12 +24,24 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val durationMs: Long = 0L,
+    val currentIndex: Int = 0,
+)
+
+data class QueueItem(
+    val index: Int,
+    val mediaId: Long?,
+    val title: String,
+    val artist: String,
+    val artworkUri: Uri?,
 )
 
 class PlayerController(context: Context) {
 
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
+    val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
 
     private var controller: MediaController? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
@@ -44,6 +57,7 @@ class PlayerController(context: Context) {
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = publish(c)
                 override fun onRepeatModeChanged(repeatMode: Int) = publish(c)
                 override fun onPlaybackStateChanged(playbackState: Int) = publish(c)
+                override fun onTimelineChanged(timeline: Timeline, reason: Int) = publish(c)
             })
             controller = c
             pending.forEach { it(c) }
@@ -57,6 +71,32 @@ class PlayerController(context: Context) {
         c.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, 0L)
         c.prepare()
         c.play()
+    }
+
+    fun playNext(track: Track) = withController { c ->
+        if (c.mediaItemCount == 0) {
+            c.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+            c.prepare()
+            c.play()
+        } else {
+            val insertAt = (c.currentMediaItemIndex + 1).coerceAtMost(c.mediaItemCount)
+            c.addMediaItem(insertAt, track.toMediaItem())
+            publish(c)
+        }
+    }
+
+    fun jumpTo(index: Int) = withController { c ->
+        if (index in 0 until c.mediaItemCount) {
+            c.seekToDefaultPosition(index)
+            c.play()
+        }
+    }
+
+    fun removeFromQueue(index: Int) = withController { c ->
+        if (index in 0 until c.mediaItemCount && index != c.currentMediaItemIndex) {
+            c.removeMediaItem(index)
+            publish(c)
+        }
     }
 
     fun togglePlayPause() = withController { c ->
@@ -100,6 +140,22 @@ class PlayerController(context: Context) {
             shuffle = c.shuffleModeEnabled,
             repeatMode = c.repeatMode,
             durationMs = c.duration.takeIf { it > 0 } ?: 0L,
+            currentIndex = c.currentMediaItemIndex,
         )
+        _queue.value = buildList(c.mediaItemCount) {
+            for (i in 0 until c.mediaItemCount) {
+                val item = c.getMediaItemAt(i)
+                val meta = item.mediaMetadata
+                add(
+                    QueueItem(
+                        index = i,
+                        mediaId = item.mediaId.toLongOrNull(),
+                        title = meta.title?.toString().orEmpty(),
+                        artist = meta.artist?.toString().orEmpty(),
+                        artworkUri = meta.artworkUri,
+                    ),
+                )
+            }
+        }
     }
 }

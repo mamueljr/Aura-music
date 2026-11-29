@@ -74,4 +74,12 @@
     <string name="cover_download_error">Could not download cover. Check your connection and try again.</string>
     <string name="cover_title_only">Title only</string>
     <string name="cover_reset">Use original cover</string>
+    <string name="action_play_next">Play next</string>
+    <string name="queue_title">Up next</string>
+    <string name="queue_empty">Queue is empty.</string>
+    <string name="library_tab_songs">Songs</string>
+    <string name="library_tab_albums">Albums</string>
+    <string name="library_tab_artists">Artists</string>
+    <string name="library_tab_folders">Folders</string>
+    <string name="unknown_album">Unknown album</string>
 </resources>

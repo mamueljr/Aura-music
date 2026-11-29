@@ -77,6 +77,7 @@ fun TrackList(
                     scope.launch { app.userData.setFavorite(track.id, track.id !in favoriteIds) }
                 },
                 onAddToPlaylist = { pendingTrack = track },
+                onPlayNext = { app.player.playNext(track) },
                 onSearchCover = { coverTrack = track },
                 onRemove = if (onRemove == null) null else ({ onRemove(track) }),
             )
@@ -116,6 +117,7 @@ private fun TrackRow(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onPlayNext: () -> Unit,
     onSearchCover: () -> Unit,
     onRemove: (() -> Unit)?,
 ) {
@@ -189,6 +191,13 @@ private fun TrackRow(
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_play_next)) },
+                onClick = {
+                    menuOpen = false
+                    onPlayNext()
+                },
+            )
             DropdownMenuItem(
                 text = {
                     Text(

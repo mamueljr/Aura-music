@@ -2,11 +2,20 @@ package com.esiscom.music.data
 
 import android.content.ContentUris
 import android.content.Context
+import android.os.Build
 import android.provider.MediaStore
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object MediaStoreScanner {
+
+    private val pathColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Audio.Media.RELATIVE_PATH
+    } else {
+        @Suppress("DEPRECATION")
+        MediaStore.Audio.Media.DATA
+    }
 
     private val projection = arrayOf(
         MediaStore.Audio.Media._ID,
@@ -15,6 +24,7 @@ object MediaStoreScanner {
         MediaStore.Audio.Media.ALBUM,
         MediaStore.Audio.Media.ALBUM_ID,
         MediaStore.Audio.Media.DURATION,
+        pathColumn,
     )
 
     suspend fun scan(context: Context): List<Track> = withContext(Dispatchers.IO) {
@@ -35,9 +45,12 @@ object MediaStoreScanner {
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val pathCol = cursor.getColumnIndex(pathColumn)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
+                val rawPath = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
+                val folder = extractFolder(rawPath)
                 tracks += Track(
                     id = id,
                     title = cursor.getString(titleCol).orEmpty(),
@@ -46,9 +59,19 @@ object MediaStoreScanner {
                     albumId = cursor.getLong(albumIdCol),
                     durationMs = cursor.getLong(durationCol),
                     uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
+                    folder = folder,
                 )
             }
         }
         tracks
+    }
+
+    private fun extractFolder(rawPath: String): String {
+        if (rawPath.isBlank()) return ""
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            rawPath.trimEnd('/').substringAfterLast('/', "")
+        } else {
+            File(rawPath).parentFile?.name.orEmpty()
+        }
     }
 }

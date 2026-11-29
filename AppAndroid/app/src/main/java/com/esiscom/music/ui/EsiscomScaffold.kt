@@ -118,6 +118,7 @@ private fun MainScaffold(app: EsiscomApp) {
                             onOpen = { nowPlayingOpen = true },
                             onToggle = { app.player.togglePlayPause() },
                             onNext = { app.player.next() },
+                            onPrevious = { app.player.previous() },
                         )
                     }
                     NavigationBar {
