@@ -43,3 +43,5 @@ cd AppAndroid
 > un fallo en el `AudioProcessor` de niveles puede tumbar toda la reproducción.
 
 La hoja de ruta completa está en la sección "Android" de `docs/ROADMAP.md` del proyecto web.
+Para retomar el trabajo, empieza por [docs/HANDOFF.md](docs/HANDOFF.md): estado real, qué está
+verificado, qué no, y las trampas conocidas.

@@ -34,6 +34,22 @@ The `SyncProvider` interface (`services/sync/types.ts`) is the contract. Planned
 - [ ] Personal streaming: point the app at your own server (Subsonic/Navidrome-style API adapter as a second "library source")
 - [ ] Cross-device continuity ("continue on desktop") via the sync backend
 
+## Android (nativo)
+
+App nativa en `AppAndroid/` (Kotlin + Compose + Media3), independiente de la PWA.
+
+- [x] Biblioteca desde MediaStore, reproducción en segundo plano, playlists y favoritos (Room)
+- [x] Now Playing, búsqueda, portadas automáticas y manuales, animaciones de portada
+- [x] Marca ESISCOM (logo, pantalla Acerca de)
+- [ ] Verificar audio audible en dispositivo tras el último arreglo del `AudioProcessor`
+- [ ] Android Auto: código listo, falta verificación en coche real o emulador Automotive
+- [ ] Letras sincronizadas
+- [ ] Ecualizador de 10 bandas y normalización
+- [ ] Estadísticas de escucha
+- [ ] Build de release firmado
+
+Contexto de traspaso y trampas conocidas: [`AppAndroid/docs/HANDOFF.md`](../AppAndroid/docs/HANDOFF.md).
+
 ## Continuous
 
 - Lighthouse ≥ 95 on all categories
