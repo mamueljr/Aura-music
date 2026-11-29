@@ -114,6 +114,7 @@ private fun MainScaffold(app: EsiscomApp) {
                         MiniPlayer(
                             state = playerState,
                             artwork = coverOverrides.coverUri(playerState.mediaId) ?: playerState.artworkUri,
+                            currentPositionMs = { app.player.currentPositionMs() },
                             onOpen = { nowPlayingOpen = true },
                             onToggle = { app.player.togglePlayPause() },
                             onNext = { app.player.next() },

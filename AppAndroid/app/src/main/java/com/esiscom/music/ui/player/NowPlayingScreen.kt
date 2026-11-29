@@ -1,16 +1,19 @@
 package com.esiscom.music.ui.player
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +21,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -34,11 +40,13 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,10 +60,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -65,8 +75,9 @@ import com.esiscom.music.data.covers.coverUri
 import com.esiscom.music.ui.components.Artwork
 import com.esiscom.music.ui.components.CoverPickerDialog
 import com.esiscom.music.ui.components.EqualizerBars
-import com.esiscom.music.ui.components.PlayingBars
 import com.esiscom.music.ui.components.formatTime
+import com.esiscom.music.ui.theme.EsiscomBackground
+import com.esiscom.music.ui.theme.EsiscomSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -89,7 +100,7 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
     }
 
     val artScale by animateFloatAsState(
-        targetValue = if (state.isPlaying) 1f else 0.86f,
+        targetValue = if (state.isPlaying) 1f else 0.90f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "artScale",
     )
@@ -104,16 +115,31 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
             app = app,
             trackId = mediaId,
             initialQuery = listOf(state.artist.orEmpty(), state.title.orEmpty()).filter { it.isNotBlank() }.joinToString(" "),
+            titleOnlyQuery = state.title.orEmpty(),
             hasCustomCover = mediaId in covers,
             onDismiss = { pickingCover = false },
         )
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val backdrop = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFF211842),
+            EsiscomSurface,
+            EsiscomBackground,
+        ),
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backdrop)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -121,83 +147,109 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) {
+                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Filled.KeyboardArrowDown,
                         contentDescription = stringResource(R.string.player_close),
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
                 Text(
-                    text = stringResource(R.string.now_playing),
-                    style = MaterialTheme.typography.titleMedium,
+                    text = stringResource(R.string.now_playing).uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                IconButton(
+                FilledTonalIconButton(
                     onClick = { pickingCover = true },
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(44.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.08f),
+                    ),
                 ) {
                     Icon(
                         Icons.Filled.ImageSearch,
                         contentDescription = stringResource(R.string.cover_search),
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
-            Artwork(
-                uri = covers.coverUri(state.mediaId) ?: state.artworkUri,
-                animated = true,
-                playing = state.isPlaying,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .graphicsLayer {
-                        scaleX = artScale
-                        scaleY = artScale
-                    }
-                    .clip(RoundedCornerShape(20.dp)),
-            )
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val artShape = RoundedCornerShape(24.dp)
+                Artwork(
+                    uri = covers.coverUri(state.mediaId) ?: state.artworkUri,
+                    animated = true,
+                    playing = state.isPlaying,
+                    shape = artShape,
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .aspectRatio(1f)
+                        .graphicsLayer {
+                            scaleX = artScale
+                            scaleY = artScale
+                        }
+                        .shadow(20.dp, artShape, ambientColor = MaterialTheme.colorScheme.primary)
+                        .clip(artShape)
+                        .clickable { app.visualPrefs.cycleStyle() },
+                )
+            }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             EqualizerBars(
-                count = 18,
+                count = 20,
                 playing = state.isPlaying,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(38.dp),
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
-            Text(
-                text = state.title.orEmpty(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                text = state.artist ?: stringResource(R.string.unknown_artist),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            PlayingBars(
-                playing = state.isPlaying,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(width = 36.dp, height = 22.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = state.title.orEmpty(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = state.artist ?: stringResource(R.string.unknown_artist),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        if (mediaId != null) scope.launch { app.userData.setFavorite(mediaId, !isFavorite) }
+                    },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (isFavorite) R.string.action_favorite_remove else R.string.action_favorite_add,
+                        ),
+                        tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
 
             Spacer(Modifier.height(8.dp))
 
@@ -209,36 +261,55 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     seeking = null
                 },
                 valueRange = 0f..duration.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.secondary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.14f),
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatTime(shownPosition), style = MaterialTheme.typography.bodyMedium)
-                Text(formatTime(state.durationMs), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = formatTime(shownPosition),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = formatTime(state.durationMs),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { app.player.toggleShuffle() }, modifier = Modifier.size(56.dp)) {
+                IconButton(onClick = { app.player.toggleShuffle() }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Filled.Shuffle,
                         contentDescription = stringResource(R.string.player_shuffle),
-                        tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp),
+                        tint = if (state.shuffle) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(64.dp)) {
+                IconButton(onClick = { app.player.previous() }, modifier = Modifier.size(56.dp)) {
                     Icon(
                         Icons.Filled.SkipPrevious,
                         contentDescription = stringResource(R.string.player_previous),
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(36.dp),
                     )
                 }
-                FilledIconButton(onClick = { app.player.togglePlayPause() }, modifier = Modifier.size(88.dp)) {
+                FilledIconButton(
+                    onClick = { app.player.togglePlayPause() },
+                    shape = CircleShape,
+                    modifier = Modifier.size(76.dp),
+                ) {
                     AnimatedContent(
                         targetState = state.isPlaying,
                         transitionSpec = {
@@ -252,43 +323,25 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                             contentDescription = stringResource(
                                 if (playing) R.string.player_pause else R.string.player_play,
                             ),
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(42.dp),
                         )
                     }
                 }
-                IconButton(onClick = { app.player.next() }, modifier = Modifier.size(64.dp)) {
+                IconButton(onClick = { app.player.next() }, modifier = Modifier.size(56.dp)) {
                     Icon(
                         Icons.Filled.SkipNext,
                         contentDescription = stringResource(R.string.player_next),
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(36.dp),
                     )
                 }
-                IconButton(onClick = { app.player.cycleRepeat() }, modifier = Modifier.size(56.dp)) {
+                IconButton(onClick = { app.player.cycleRepeat() }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                         contentDescription = stringResource(R.string.player_repeat),
-                        tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp),
+                        tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            IconButton(
-                onClick = {
-                    if (mediaId != null) scope.launch { app.userData.setFavorite(mediaId, !isFavorite) }
-                },
-                modifier = Modifier.size(64.dp),
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = stringResource(
-                        if (isFavorite) R.string.action_favorite_remove else R.string.action_favorite_add,
-                    ),
-                    tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(36.dp),
-                )
             }
         }
     }

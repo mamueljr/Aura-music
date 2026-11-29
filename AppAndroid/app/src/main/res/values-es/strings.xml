@@ -71,5 +71,7 @@
     <string name="cover_search_hint">Canción o artista</string>
     <string name="cover_no_results">Sin resultados. Prueba con otro texto.</string>
     <string name="cover_downloading">Descargando portada…</string>
+    <string name="cover_download_error">No se pudo descargar la portada. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="cover_title_only">Solo título</string>
     <string name="cover_reset">Usar portada original</string>
 </resources>

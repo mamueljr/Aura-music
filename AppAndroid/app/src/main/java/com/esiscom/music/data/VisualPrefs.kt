@@ -18,6 +18,11 @@ class VisualPrefs(context: Context) {
         _style.value = style
     }
 
+    fun cycleStyle() {
+        val all = CoverStyle.entries
+        setStyle(all[(all.indexOf(_style.value) + 1) % all.size])
+    }
+
     private fun load(): CoverStyle {
         val saved = prefs.getString(KEY_STYLE, null)
         return CoverStyle.entries.firstOrNull { it.name == saved } ?: CoverStyle.BARS

@@ -71,5 +71,7 @@
     <string name="cover_search_hint">Song or artist</string>
     <string name="cover_no_results">No results. Try another search.</string>
     <string name="cover_downloading">Downloading cover…</string>
+    <string name="cover_download_error">Could not download cover. Check your connection and try again.</string>
+    <string name="cover_title_only">Title only</string>
     <string name="cover_reset">Use original cover</string>
 </resources>

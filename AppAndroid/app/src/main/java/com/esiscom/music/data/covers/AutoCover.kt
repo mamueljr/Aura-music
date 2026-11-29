@@ -16,10 +16,32 @@ suspend fun autoCover(
     artist: String,
 ) {
     if (hasEmbeddedArt(context, trackId)) return
-    val results = CoverSearch.search("$artist $title".trim())
-    val best = results.firstOrNull {
-        it.title.equals(title, ignoreCase = true) && it.artist.equals(artist, ignoreCase = true)
-    } ?: results.firstOrNull { it.title.equals(title, ignoreCase = true) } ?: return
+
+    val cleanTitle = CoverSearch.cleanTerm(title)
+    val cleanArtist = CoverSearch.cleanTerm(artist)
+    if (cleanTitle.isBlank()) return
+
+    val query = listOf(cleanArtist, cleanTitle).filter { it.isNotBlank() }.joinToString(" ")
+    val results = CoverSearch.search(query).ifEmpty {
+        if (cleanArtist.isNotBlank()) CoverSearch.search(cleanTitle) else emptyList()
+    }
+    if (results.isEmpty()) return
+
+    val normTitle = CoverSearch.normalizeForMatch(cleanTitle)
+    val normArtist = CoverSearch.normalizeForMatch(cleanArtist)
+
+    val best = results.firstOrNull { result ->
+        val rTitle = CoverSearch.normalizeForMatch(result.title)
+        val rArtist = CoverSearch.normalizeForMatch(result.artist)
+        val titleMatch = rTitle == normTitle || (normTitle.length >= 4 && rTitle.contains(normTitle))
+        val artistMatch = normArtist.isBlank() || rArtist == normArtist || rArtist.contains(normArtist) || normArtist.contains(rArtist)
+        titleMatch && artistMatch
+    } ?: results.firstOrNull { result ->
+        val rTitle = CoverSearch.normalizeForMatch(result.title)
+        rTitle == normTitle || (normTitle.length >= 4 && (rTitle.contains(normTitle) || normTitle.contains(rTitle)))
+    } ?: if (cleanArtist.isNotBlank()) results.firstOrNull() else null
+
+    best ?: return
     val file = CoverSearch.coverFile(context, trackId)
     if (CoverSearch.download(best.largeUrl, file)) {
         userData.setCover(trackId, file.absolutePath)
@@ -32,7 +54,7 @@ private suspend fun hasEmbeddedArt(context: Context, trackId: Long): Boolean = w
     try {
         retriever.setDataSource(context, uri)
         retriever.embeddedPicture != null
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         false
     } finally {
         retriever.release()

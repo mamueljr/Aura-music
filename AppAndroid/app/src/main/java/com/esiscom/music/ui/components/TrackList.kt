@@ -1,6 +1,7 @@
 package com.esiscom.music.ui.components
 
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.esiscom.music.data.covers.coverUri
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ fun TrackList(
     val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
     val scope = rememberCoroutineScope()
     var pendingTrack by remember { mutableStateOf<Track?>(null) }
+    var coverTrack by remember { mutableStateOf<Track?>(null) }
 
     LazyColumn(modifier = modifier) {
         if (header != null) {
@@ -75,6 +77,7 @@ fun TrackList(
                     scope.launch { app.userData.setFavorite(track.id, track.id !in favoriteIds) }
                 },
                 onAddToPlaylist = { pendingTrack = track },
+                onSearchCover = { coverTrack = track },
                 onRemove = if (onRemove == null) null else ({ onRemove(track) }),
             )
         }
@@ -90,6 +93,17 @@ fun TrackList(
             },
         )
     }
+
+    coverTrack?.let { track ->
+        CoverPickerDialog(
+            app = app,
+            trackId = track.id,
+            initialQuery = listOf(track.artist, track.title).filter { it.isNotBlank() }.joinToString(" "),
+            titleOnlyQuery = track.title,
+            hasCustomCover = track.id in covers,
+            onDismiss = { coverTrack = null },
+        )
+    }
 }
 
 @Composable
@@ -102,6 +116,7 @@ private fun TrackRow(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onSearchCover: () -> Unit,
     onRemove: (() -> Unit)?,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -109,8 +124,17 @@ private fun TrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .let {
+                if (isCurrent) {
+                    it.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                } else {
+                    it
+                }
+            }
             .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
@@ -183,6 +207,13 @@ private fun TrackRow(
                 onClick = {
                     menuOpen = false
                     onAddToPlaylist()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cover_search)) },
+                onClick = {
+                    menuOpen = false
+                    onSearchCover()
                 },
             )
             if (onRemove != null) {
