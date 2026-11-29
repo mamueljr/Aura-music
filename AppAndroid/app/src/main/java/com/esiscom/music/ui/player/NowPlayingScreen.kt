@@ -1,5 +1,15 @@
 package com.esiscom.music.ui.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -42,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,7 +61,11 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
+import com.esiscom.music.data.covers.coverUri
 import com.esiscom.music.ui.components.Artwork
+import com.esiscom.music.ui.components.CoverPickerDialog
+import com.esiscom.music.ui.components.EqualizerBars
+import com.esiscom.music.ui.components.PlayingBars
 import com.esiscom.music.ui.components.formatTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,6 +75,8 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
     val state by app.player.state.collectAsState()
     val favoriteIds by app.userData.favoriteIds.collectAsState(initial = emptySet())
     val scope = rememberCoroutineScope()
+    val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    var pickingCover by remember { mutableStateOf(false) }
 
     var position by remember { mutableLongStateOf(0L) }
     var seeking by remember { mutableStateOf<Long?>(null) }
@@ -71,10 +88,26 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
         }
     }
 
+    val artScale by animateFloatAsState(
+        targetValue = if (state.isPlaying) 1f else 0.86f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "artScale",
+    )
+
     val duration = state.durationMs.coerceAtLeast(1L)
     val shownPosition = (seeking ?: position).coerceIn(0L, duration)
     val mediaId = state.mediaId
     val isFavorite = mediaId != null && mediaId in favoriteIds
+
+    if (pickingCover && mediaId != null) {
+        CoverPickerDialog(
+            app = app,
+            trackId = mediaId,
+            initialQuery = listOf(state.artist.orEmpty(), state.title.orEmpty()).filter { it.isNotBlank() }.joinToString(" "),
+            hasCustomCover = mediaId in covers,
+            onDismiss = { pickingCover = false },
+        )
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -99,17 +132,42 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     text = stringResource(R.string.now_playing),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(Modifier.size(56.dp))
+                IconButton(
+                    onClick = { pickingCover = true },
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.ImageSearch,
+                        contentDescription = stringResource(R.string.cover_search),
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))
 
             Artwork(
-                uri = state.artworkUri,
+                uri = covers.coverUri(state.mediaId) ?: state.artworkUri,
+                animated = true,
+                playing = state.isPlaying,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
+                    .graphicsLayer {
+                        scaleX = artScale
+                        scaleY = artScale
+                    }
                     .clip(RoundedCornerShape(20.dp)),
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            EqualizerBars(
+                count = 18,
+                playing = state.isPlaying,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
             )
 
             Spacer(Modifier.height(20.dp))
@@ -134,6 +192,14 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
             )
 
             Spacer(Modifier.height(12.dp))
+
+            PlayingBars(
+                playing = state.isPlaying,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(width = 36.dp, height = 22.dp),
+            )
+
+            Spacer(Modifier.height(8.dp))
 
             Slider(
                 value = shownPosition.toFloat(),
@@ -173,13 +239,22 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                     )
                 }
                 FilledIconButton(onClick = { app.player.togglePlayPause() }, modifier = Modifier.size(88.dp)) {
-                    Icon(
-                        imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(
-                            if (state.isPlaying) R.string.player_pause else R.string.player_play,
-                        ),
-                        modifier = Modifier.size(48.dp),
-                    )
+                    AnimatedContent(
+                        targetState = state.isPlaying,
+                        transitionSpec = {
+                            (fadeIn(tween(160)) + scaleIn(initialScale = 0.6f))
+                                .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.6f))
+                        },
+                        label = "playPause",
+                    ) { playing ->
+                        Icon(
+                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(
+                                if (playing) R.string.player_pause else R.string.player_play,
+                            ),
+                            modifier = Modifier.size(48.dp),
+                        )
+                    }
                 }
                 IconButton(onClick = { app.player.next() }, modifier = Modifier.size(64.dp)) {
                     Icon(

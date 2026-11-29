@@ -1,5 +1,6 @@
 package com.esiscom.music.ui.player
 
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,10 +29,12 @@ import androidx.compose.ui.unit.dp
 import com.esiscom.music.R
 import com.esiscom.music.player.PlayerState
 import com.esiscom.music.ui.components.Artwork
+import com.esiscom.music.ui.components.PlayingBars
 
 @Composable
 fun MiniPlayer(
     state: PlayerState,
+    artwork: Uri?,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
@@ -52,7 +55,9 @@ fun MiniPlayer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(
-                    uri = state.artworkUri,
+                    uri = artwork,
+                    animated = true,
+                    playing = state.isPlaying,
                     modifier = Modifier
                         .size(52.dp)
                         .clip(RoundedCornerShape(8.dp)),
@@ -73,6 +78,12 @@ fun MiniPlayer(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                PlayingBars(
+                    playing = state.isPlaying,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(width = 16.dp, height = 16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
             }
             IconButton(onClick = onToggle, modifier = Modifier.size(56.dp)) {
                 Icon(

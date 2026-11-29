@@ -1,6 +1,14 @@
 package com.esiscom.music.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +26,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +48,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
+import com.esiscom.music.data.covers.autoCover
+import com.esiscom.music.data.covers.coverUri
+import com.esiscom.music.ui.about.AboutScreen
+import com.esiscom.music.ui.components.LocalCoverStyle
 import com.esiscom.music.ui.home.HomeScreen
 import com.esiscom.music.ui.library.LibraryScreen
 import com.esiscom.music.ui.player.MiniPlayer
@@ -57,18 +72,31 @@ private enum class Tab(val route: String, val labelRes: Int, val icon: ImageVect
 
 private const val FAVORITES_ROUTE = "favorites"
 private const val PLAYLIST_ROUTE = "playlist"
+private const val ABOUT_ROUTE = "about"
 
 @Composable
 fun EsiscomScaffold() {
     val app = LocalContext.current.applicationContext as EsiscomApp
-    PermissionGate(app) {
-        MainScaffold(app)
+    val coverStyle by app.visualPrefs.style.collectAsState()
+    CompositionLocalProvider(LocalCoverStyle provides coverStyle) {
+        PermissionGate(app) {
+            MainScaffold(app)
+        }
     }
 }
 
 @Composable
 private fun MainScaffold(app: EsiscomApp) {
     val playerState by app.player.state.collectAsState()
+    val coverOverrides by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    val attemptedCovers = remember { mutableSetOf<Long>() }
+    LaunchedEffect(playerState.mediaId) {
+        val id = playerState.mediaId ?: return@LaunchedEffect
+        val title = playerState.title ?: return@LaunchedEffect
+        if (id in attemptedCovers || id in coverOverrides) return@LaunchedEffect
+        attemptedCovers += id
+        autoCover(app, app.userData, id, title, playerState.artist.orEmpty())
+    }
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -78,12 +106,19 @@ private fun MainScaffold(app: EsiscomApp) {
         Scaffold(
             bottomBar = {
                 Column {
-                    MiniPlayer(
-                        state = playerState,
-                        onOpen = { nowPlayingOpen = true },
-                        onToggle = { app.player.togglePlayPause() },
-                        onNext = { app.player.next() },
-                    )
+                    AnimatedVisibility(
+                        visible = playerState.title != null,
+                        enter = expandVertically(tween(260)) + fadeIn(tween(260)),
+                        exit = shrinkVertically(tween(200)) + fadeOut(tween(200)),
+                    ) {
+                        MiniPlayer(
+                            state = playerState,
+                            artwork = coverOverrides.coverUri(playerState.mediaId) ?: playerState.artworkUri,
+                            onOpen = { nowPlayingOpen = true },
+                            onToggle = { app.player.togglePlayPause() },
+                            onNext = { app.player.next() },
+                        )
+                    }
                     NavigationBar {
                         Tab.entries.forEach { tab ->
                             NavigationBarItem(
@@ -96,7 +131,12 @@ private fun MainScaffold(app: EsiscomApp) {
                                     }
                                 },
                                 icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(28.dp)) },
-                                label = { Text(stringResource(tab.labelRes), style = androidx.compose.material3.MaterialTheme.typography.labelLarge) },
+                                label = {
+                                    Text(
+                                        stringResource(tab.labelRes),
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                                    )
+                                },
                             )
                         }
                     }
@@ -131,11 +171,21 @@ private fun MainScaffold(app: EsiscomApp) {
                         onBack = { navController.popBackStack() },
                     )
                 }
-                composable(Tab.Settings.route) { SettingsScreen(app) }
+                composable(Tab.Settings.route) {
+                    SettingsScreen(app = app, onOpenAbout = { navController.navigate(ABOUT_ROUTE) })
+                }
+                composable(ABOUT_ROUTE) {
+                    AboutScreen(onBack = { navController.popBackStack() })
+                }
             }
         }
 
-        if (nowPlayingOpen && playerState.title != null) {
+        AnimatedVisibility(
+            visible = nowPlayingOpen && playerState.title != null,
+            modifier = Modifier.fillMaxSize(),
+            enter = slideInVertically(animationSpec = tween(380), initialOffsetY = { it }) + fadeIn(tween(260)),
+            exit = slideOutVertically(animationSpec = tween(300), targetOffsetY = { it }) + fadeOut(tween(220)),
+        ) {
             BackHandler { nowPlayingOpen = false }
             NowPlayingScreen(app = app, onClose = { nowPlayingOpen = false })
         }

@@ -10,6 +10,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "playlists")
@@ -41,6 +43,12 @@ data class PlaylistTrackEntity(
 @Entity(tableName = "favorites")
 data class FavoriteEntity(
     @PrimaryKey val trackId: Long,
+)
+
+@Entity(tableName = "covers")
+data class CoverEntity(
+    @PrimaryKey val trackId: Long,
+    val localPath: String,
 )
 
 @Dao
@@ -77,13 +85,28 @@ interface UserDataDao {
 
     @Query("DELETE FROM favorites WHERE trackId = :trackId")
     suspend fun removeFavorite(trackId: Long)
+
+    @Query("SELECT * FROM covers")
+    fun covers(): Flow<List<CoverEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCover(cover: CoverEntity)
+
+    @Query("DELETE FROM covers WHERE trackId = :trackId")
+    suspend fun deleteCover(trackId: Long)
 }
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class],
-    version = 1,
+    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, CoverEntity::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDataDao(): UserDataDao
+}
+
+val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `covers` (`trackId` INTEGER NOT NULL, `localPath` TEXT NOT NULL, PRIMARY KEY(`trackId`))")
+    }
 }

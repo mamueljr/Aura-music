@@ -3,7 +3,9 @@ package com.esiscom.music
 import android.app.Application
 import androidx.room.Room
 import com.esiscom.music.data.LibraryRepository
+import com.esiscom.music.data.VisualPrefs
 import com.esiscom.music.data.local.AppDatabase
+import com.esiscom.music.data.local.MIGRATION_1_2
 import com.esiscom.music.data.local.UserDataRepository
 import com.esiscom.music.player.PlayerController
 import kotlinx.coroutines.CoroutineScope
@@ -17,13 +19,18 @@ class EsiscomApp : Application() {
         private set
     lateinit var userData: UserDataRepository
         private set
+    lateinit var visualPrefs: VisualPrefs
+        private set
 
     override fun onCreate() {
         super.onCreate()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val database = Room.databaseBuilder(this, AppDatabase::class.java, "esiscom_music.db").build()
+        val database = Room.databaseBuilder(this, AppDatabase::class.java, "esiscom_music.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
         player = PlayerController(this)
         library = LibraryRepository(this, scope)
         userData = UserDataRepository(database.userDataDao())
+        visualPrefs = VisualPrefs(this)
     }
 }

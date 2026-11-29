@@ -28,10 +28,18 @@ cd AppAndroid
 - [x] Textos en español e inglés
 - [x] Permisos y escaneo de biblioteca con MediaStore (vista Biblioteca con todas las canciones)
 - [x] Reproductor con Media3 y servicio en primer plano (`PlaybackService`), mini reproductor con play/pausa y siguiente
-- [ ] Pantalla de reproducción completa (Now Playing) con seek, portada y shuffle/repeat
-- [ ] Now Playing, cola y letras sincronizadas
-- [ ] Playlists, favoritos, búsqueda y estadísticas
+- [x] Pantalla de reproducción completa (Now Playing) con seek, portada, shuffle y repeat
+- [x] Playlists, favoritos y búsqueda
+- [x] Portadas: automáticas desde iTunes cuando falta la imagen, y búsqueda manual con selector
+- [x] Animaciones sin portada: barras, ecualizador, pulso y vinilo (selector en Ajustes)
+- [x] Espectro de 18 barras bajo la portada, alimentado por los niveles reales del audio
+- [x] Pantalla "Acerca de" con el logo de ESISCOM
+- [ ] Android Auto (código listo; falta verificar en el coche)
+- [ ] Letras sincronizadas
 - [ ] Ecualizador y normalización
 - [ ] Build de release firmado
+
+> ⚠️ Si el audio deja de sonar, revisa [docs/POSTMORTEM-playback-error.md](docs/POSTMORTEM-playback-error.md):
+> un fallo en el `AudioProcessor` de niveles puede tumbar toda la reproducción.
 
 La hoja de ruta completa está en la sección "Android" de `docs/ROADMAP.md` del proyecto web.

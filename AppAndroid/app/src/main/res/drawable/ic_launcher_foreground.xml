@@ -4,7 +4,13 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="@color/esiscom_violet"
-        android:pathData="M42,34 L42,66.5 A10,10 0 1,0 50,76 L50,44 L70,40 L70,58.5 A10,10 0 1,0 78,68 L78,30 Z" />
+    <group
+        android:scaleX="2.25"
+        android:scaleY="2.25"
+        android:translateX="27"
+        android:translateY="27">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M4,4H20L17,8H9V10.5H16L14,13.5H9V16H20L17,20H4Z" />
+    </group>
 </vector>

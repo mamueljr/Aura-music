@@ -55,5 +55,21 @@
     <string name="settings_rescan">Reescanear biblioteca</string>
     <string name="settings_language_title">Idioma</string>
     <string name="settings_language_subtitle">Sigue el idioma de tu teléfono</string>
-    <string name="settings_about">ESISCOM Music, un reproductor de ESISCOM.</string>
+    <string name="settings_about_title">Acerca de</string>
+    <string name="settings_about_subtitle">Desarrollada por ESISCOM</string>
+    <string name="about_title">Acerca de</string>
+    <string name="about_developed_by">Desarrollada por</string>
+    <string name="about_company">ESISCOM</string>
+    <string name="about_author">Emmanuel Rojas</string>
+    <string name="style_bars">Barras</string>
+    <string name="style_equalizer">Ecualizador</string>
+    <string name="style_pulse">Pulso</string>
+    <string name="style_vinyl">Vinilo</string>
+    <string name="settings_cover_style">Animación de portada</string>
+    <string name="cover_search">Buscar portada</string>
+    <string name="cover_pick_title">Elegir portada</string>
+    <string name="cover_search_hint">Canción o artista</string>
+    <string name="cover_no_results">Sin resultados. Prueba con otro texto.</string>
+    <string name="cover_downloading">Descargando portada…</string>
+    <string name="cover_reset">Usar portada original</string>
 </resources>

@@ -55,5 +55,21 @@
     <string name="settings_rescan">Rescan library</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_subtitle">Follows your phone\'s language</string>
-    <string name="settings_about">ESISCOM Music, a music player by ESISCOM.</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_subtitle">Developed by ESISCOM</string>
+    <string name="about_title">About</string>
+    <string name="about_developed_by">Developed by</string>
+    <string name="about_company">ESISCOM</string>
+    <string name="about_author">Emmanuel Rojas</string>
+    <string name="style_bars">Bars</string>
+    <string name="style_equalizer">Equalizer</string>
+    <string name="style_pulse">Pulse</string>
+    <string name="style_vinyl">Vinyl</string>
+    <string name="settings_cover_style">Cover animation</string>
+    <string name="cover_search">Search cover</string>
+    <string name="cover_pick_title">Choose cover</string>
+    <string name="cover_search_hint">Song or artist</string>
+    <string name="cover_no_results">No results. Try another search.</string>
+    <string name="cover_downloading">Downloading cover…</string>
+    <string name="cover_reset">Use original cover</string>
 </resources>

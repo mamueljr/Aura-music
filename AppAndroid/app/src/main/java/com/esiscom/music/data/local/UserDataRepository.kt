@@ -9,6 +9,10 @@ class UserDataRepository(private val dao: UserDataDao) {
 
     val favoriteIds: Flow<Set<Long>> = dao.favoriteIds().map { it.toSet() }
 
+    val coverOverrides: Flow<Map<Long, String>> = dao.covers().map { covers ->
+        covers.associate { it.trackId to it.localPath }
+    }
+
     fun playlist(id: Long): Flow<PlaylistEntity?> = dao.playlist(id)
 
     fun playlistTrackIds(playlistId: Long): Flow<List<Long>> = dao.playlistTrackIds(playlistId)
@@ -29,4 +33,9 @@ class UserDataRepository(private val dao: UserDataDao) {
     suspend fun setFavorite(trackId: Long, favorite: Boolean) {
         if (favorite) dao.addFavorite(FavoriteEntity(trackId)) else dao.removeFavorite(trackId)
     }
+
+    suspend fun setCover(trackId: Long, localPath: String) =
+        dao.upsertCover(CoverEntity(trackId, localPath))
+
+    suspend fun removeCover(trackId: Long) = dao.deleteCover(trackId)
 }
