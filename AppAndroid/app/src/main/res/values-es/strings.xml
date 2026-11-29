@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ESISCOM Music</string>
+    <string name="tab_home">Inicio</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_search">Buscar</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="tab_favorites">Favoritos</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <string name="library_permission_text">ESISCOM Music necesita acceso a tus archivos de audio para crear tu biblioteca.</string>
+    <string name="library_permission_button">Permitir acceso</string>
+    <string name="library_empty">No se encontró música en este dispositivo.</string>
+    <string name="library_loading">Cargando biblioteca…</string>
+    <string name="library_count">%1$d canciones</string>
+    <string name="unknown_title">Título desconocido</string>
+    <string name="unknown_artist">Artista desconocido</string>
+
+    <string name="now_playing">Reproduciendo</string>
+    <string name="player_play">Reproducir</string>
+    <string name="player_pause">Pausar</string>
+    <string name="player_next">Siguiente</string>
+    <string name="player_previous">Anterior</string>
+    <string name="player_close">Cerrar</string>
+    <string name="player_shuffle">Aleatorio</string>
+    <string name="player_repeat">Repetir</string>
+
+    <string name="action_play_all">Reproducir todo</string>
+    <string name="action_shuffle">Aleatorio</string>
+    <string name="action_add_to_playlist">Añadir a playlist</string>
+    <string name="action_remove_from_playlist">Quitar de la playlist</string>
+    <string name="action_favorite_add">Añadir a favoritos</string>
+    <string name="action_favorite_remove">Quitar de favoritos</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_create">Crear</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_clear">Borrar</string>
+    <string name="action_more">Más opciones</string>
+    <string name="nav_back">Atrás</string>
+
+    <string name="playlists_new">Nueva playlist</string>
+    <string name="playlists_empty">Aún no tienes playlists. Crea una para organizar tu música.</string>
+    <string name="playlist_name_label">Nombre</string>
+    <string name="playlist_new_title">Nueva playlist</string>
+    <string name="playlist_pick_title">Añadir a playlist</string>
+    <string name="playlist_pick_empty">Aún no tienes playlists. Crea una en la pestaña Playlists.</string>
+    <string name="playlist_empty">Esta playlist está vacía. Usa el menú ⋮ de una canción para añadirla.</string>
+    <string name="favorites_empty">Aún no tienes favoritos. Usa el menú ⋮ o el corazón de una canción.</string>
+
+    <string name="search_hint">Canciones, artistas o álbumes</string>
+    <string name="search_prompt">Escribe para buscar en tu música.</string>
+    <string name="search_no_results">Sin resultados.</string>
+
+    <string name="settings_version">Versión</string>
+    <string name="settings_rescan">Reescanear biblioteca</string>
+    <string name="settings_language_title">Idioma</string>
+    <string name="settings_language_subtitle">Sigue el idioma de tu teléfono</string>
+    <string name="settings_about">ESISCOM Music, un reproductor de ESISCOM.</string>
+</resources>

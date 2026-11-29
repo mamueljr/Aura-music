@@ -1,0 +1,32 @@
+package com.esiscom.music.data.local
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class UserDataRepository(private val dao: UserDataDao) {
+
+    val playlists: Flow<List<PlaylistEntity>> = dao.playlists()
+
+    val favoriteIds: Flow<Set<Long>> = dao.favoriteIds().map { it.toSet() }
+
+    fun playlist(id: Long): Flow<PlaylistEntity?> = dao.playlist(id)
+
+    fun playlistTrackIds(playlistId: Long): Flow<List<Long>> = dao.playlistTrackIds(playlistId)
+
+    suspend fun createPlaylist(name: String): Long =
+        dao.insertPlaylist(PlaylistEntity(name = name.trim()))
+
+    suspend fun deletePlaylist(id: Long) = dao.deletePlaylist(id)
+
+    suspend fun addToPlaylist(playlistId: Long, trackId: Long) {
+        val position = dao.playlistSize(playlistId)
+        dao.addPlaylistTrack(PlaylistTrackEntity(playlistId, trackId, position))
+    }
+
+    suspend fun removeFromPlaylist(playlistId: Long, trackId: Long) =
+        dao.removePlaylistTrack(playlistId, trackId)
+
+    suspend fun setFavorite(trackId: Long, favorite: Boolean) {
+        if (favorite) dao.addFavorite(FavoriteEntity(trackId)) else dao.removeFavorite(trackId)
+    }
+}
