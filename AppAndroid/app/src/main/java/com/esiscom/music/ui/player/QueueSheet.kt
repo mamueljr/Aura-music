@@ -16,18 +16,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,11 +42,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
 import com.esiscom.music.data.covers.coverUri
 import com.esiscom.music.ui.components.Artwork
+import com.esiscom.music.ui.components.NameDialog
 import com.esiscom.music.ui.components.PlayingBars
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,11 +57,13 @@ fun QueueSheet(
     app: EsiscomApp,
     onDismiss: () -> Unit,
 ) {
-    val queue by app.player.queue.collectAsState()
-    val state by app.player.state.collectAsState()
-    val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    val queue by app.player.queue.collectAsStateWithLifecycle()
+    val state by app.player.state.collectAsStateWithLifecycle()
+    val covers by app.userData.coverOverrides.collectAsStateWithLifecycle(initialValue = emptyMap())
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var savingPlaylist by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.currentIndex, queue.size) {
         if (state.currentIndex in queue.indices) {
@@ -70,12 +82,30 @@ fun QueueSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Text(
-                text = "${stringResource(R.string.queue_title)} (${queue.size})",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${stringResource(R.string.queue_title)} (${queue.size})",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (queue.isNotEmpty()) {
+                    TextButton(onClick = { savingPlaylist = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.queue_save_as_playlist))
+                    }
+                }
+            }
             if (queue.isEmpty()) {
                 Text(
                     text = stringResource(R.string.queue_empty),
@@ -137,19 +167,40 @@ fun QueueSheet(
                                 PlayingBars(
                                     playing = state.isPlaying,
                                     color = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier
-                                        .padding(end = 8.dp)
-                                        .size(width = 16.dp, height = 16.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
                             } else {
+                                if (item.index > 0) {
+                                    IconButton(
+                                        onClick = { app.player.moveQueueItem(item.index, item.index - 1) },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.KeyboardArrowUp,
+                                            contentDescription = stringResource(R.string.queue_move_up),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                if (item.index < queue.lastIndex) {
+                                    IconButton(
+                                        onClick = { app.player.moveQueueItem(item.index, item.index + 1) },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.KeyboardArrowDown,
+                                            contentDescription = stringResource(R.string.queue_move_down),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
                                 IconButton(
                                     onClick = { app.player.removeFromQueue(item.index) },
-                                    modifier = Modifier.size(40.dp),
+                                    modifier = Modifier.size(34.dp),
                                 ) {
                                     Icon(
                                         Icons.Filled.Close,
                                         contentDescription = stringResource(R.string.action_delete),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -159,5 +210,20 @@ fun QueueSheet(
                 }
             }
         }
+    }
+
+    if (savingPlaylist) {
+        NameDialog(
+            title = stringResource(R.string.queue_save_as_playlist),
+            confirmLabel = stringResource(R.string.action_save),
+            onDismiss = { savingPlaylist = false },
+            onConfirm = { name ->
+                val ids = queue.mapNotNull { it.mediaId }
+                if (ids.isNotEmpty()) {
+                    scope.launch { app.userData.createPlaylistFromTracks(name, ids) }
+                }
+                savingPlaylist = false
+            },
+        )
     }
 }

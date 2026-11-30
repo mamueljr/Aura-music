@@ -110,4 +110,17 @@
     <string name="settings_folders_empty">No se encontraron carpetas con audio.</string>
     <string name="settings_folders_count">%1$d archivos</string>
     <string name="action_done">Listo</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_rename">Renombrar</string>
+    <string name="action_add_to_queue">Añadir a la cola</string>
+    <string name="queue_save_as_playlist">Guardar como playlist</string>
+    <string name="queue_move_up">Subir</string>
+    <string name="queue_move_down">Bajar</string>
+    <string name="playlist_rename_title">Renombrar playlist</string>
+    <string name="sort_title">Ordenar canciones</string>
+    <string name="sort_title_asc">Título (A–Z)</string>
+    <string name="sort_date_added">Recién agregadas</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_duration">Duración</string>
+    <string name="sort_most_played">Más escuchadas</string>
 </resources>

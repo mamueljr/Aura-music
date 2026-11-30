@@ -24,6 +24,7 @@ object MediaStoreScanner {
         MediaStore.Audio.Media.ALBUM,
         MediaStore.Audio.Media.ALBUM_ID,
         MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.DATE_ADDED,
         pathColumn,
     )
 
@@ -56,12 +57,14 @@ object MediaStoreScanner {
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val dateAddedCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
             val pathCol = cursor.getColumnIndex(pathColumn)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val rawPath = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
                 val folder = extractFolder(rawPath)
+                val dateAdded = if (dateAddedCol >= 0) cursor.getLong(dateAddedCol) else 0L
                 tracks += Track(
                     id = id,
                     title = cursor.getString(titleCol).orEmpty(),
@@ -72,6 +75,7 @@ object MediaStoreScanner {
                     uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
                     folder = folder,
                     relativePath = rawPath,
+                    dateAdded = dateAdded,
                 )
             }
         }

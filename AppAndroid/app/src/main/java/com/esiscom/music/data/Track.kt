@@ -13,6 +13,7 @@ data class Track(
     val uri: Uri,
     val folder: String = "",
     val relativePath: String = "",
+    val dateAdded: Long = 0L,
 ) {
     val artworkUri: Uri
         get() = ContentUris.withAppendedId(ALBUM_ART_URI, albumId)

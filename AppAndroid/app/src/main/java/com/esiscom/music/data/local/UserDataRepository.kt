@@ -17,6 +17,10 @@ class UserDataRepository(private val dao: UserDataDao) {
         list.map { it.trackId }
     }
 
+    val playCounts: Flow<Map<Long, Int>> = dao.allHistory().map { list ->
+        list.associate { it.trackId to it.playCount }
+    }
+
     fun playlist(id: Long): Flow<PlaylistEntity?> = dao.playlist(id)
 
     fun playlistTrackIds(playlistId: Long): Flow<List<Long>> = dao.playlistTrackIds(playlistId)
@@ -24,11 +28,24 @@ class UserDataRepository(private val dao: UserDataDao) {
     suspend fun createPlaylist(name: String): Long =
         dao.insertPlaylist(PlaylistEntity(name = name.trim()))
 
+    suspend fun renamePlaylist(id: Long, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isNotEmpty()) dao.renamePlaylist(id, trimmed)
+    }
+
     suspend fun deletePlaylist(id: Long) = dao.deletePlaylist(id)
 
     suspend fun addToPlaylist(playlistId: Long, trackId: Long) {
         val position = dao.playlistSize(playlistId)
         dao.addPlaylistTrack(PlaylistTrackEntity(playlistId, trackId, position))
+    }
+
+    suspend fun createPlaylistFromTracks(name: String, trackIds: List<Long>): Long {
+        val id = createPlaylist(name)
+        trackIds.distinct().forEachIndexed { idx, trackId ->
+            dao.addPlaylistTrack(PlaylistTrackEntity(id, trackId, idx))
+        }
+        return id
     }
 
     suspend fun removeFromPlaylist(playlistId: Long, trackId: Long) =

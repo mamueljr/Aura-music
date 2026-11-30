@@ -92,6 +92,24 @@ class PlayerController(context: Context) {
         }
     }
 
+    fun addToQueue(track: Track) = withController { c ->
+        if (c.mediaItemCount == 0) {
+            c.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+            c.prepare()
+            c.play()
+        } else {
+            c.addMediaItem(track.toMediaItem())
+            publish(c)
+        }
+    }
+
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) = withController { c ->
+        if (fromIndex in 0 until c.mediaItemCount && toIndex in 0 until c.mediaItemCount && fromIndex != toIndex) {
+            c.moveMediaItem(fromIndex, toIndex)
+            publish(c)
+        }
+    }
+
     fun jumpTo(index: Int) = withController { c ->
         if (index in 0 until c.mediaItemCount) {
             c.seekToDefaultPosition(index)

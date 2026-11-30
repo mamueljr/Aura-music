@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
+import com.esiscom.music.data.local.PlaylistEntity
 import com.esiscom.music.ui.components.BigButton
 import com.esiscom.music.ui.components.CenteredMessage
 import com.esiscom.music.ui.components.ListCard
@@ -51,6 +53,7 @@ fun PlaylistsScreen(
     val playlists by app.userData.playlists.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var creating by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<PlaylistEntity?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -93,11 +96,19 @@ fun PlaylistsScreen(
                 title = playlist.name,
                 onClick = { onOpenPlaylist(playlist.id) },
                 trailing = {
-                    IconButton(
-                        onClick = { scope.launch { app.userData.deletePlaylist(playlist.id) } },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
+                    Row {
+                        IconButton(
+                            onClick = { renaming = playlist },
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_rename))
+                        }
+                        IconButton(
+                            onClick = { scope.launch { app.userData.deletePlaylist(playlist.id) } },
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete))
+                        }
                     }
                 },
             )
@@ -111,6 +122,19 @@ fun PlaylistsScreen(
             onConfirm = { name ->
                 scope.launch { app.userData.createPlaylist(name) }
                 creating = false
+            },
+        )
+    }
+
+    renaming?.let { target ->
+        NameDialog(
+            title = stringResource(R.string.playlist_rename_title),
+            initialValue = target.name,
+            confirmLabel = stringResource(R.string.action_save),
+            onDismiss = { renaming = null },
+            onConfirm = { newName ->
+                scope.launch { app.userData.renamePlaylist(target.id, newName) }
+                renaming = null
             },
         )
     }

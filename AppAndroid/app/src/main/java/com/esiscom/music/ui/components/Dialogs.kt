@@ -63,8 +63,10 @@ fun NameDialog(
     title: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    initialValue: String = "",
+    confirmLabel: String = stringResource(R.string.action_create),
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable(initialValue) { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -81,7 +83,7 @@ fun NameDialog(
                 onClick = { onConfirm(name) },
                 enabled = name.isNotBlank(),
             ) {
-                Text(stringResource(R.string.action_create))
+                Text(confirmLabel)
             }
         },
         dismissButton = {

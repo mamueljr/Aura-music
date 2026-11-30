@@ -78,6 +78,7 @@ fun TrackList(
                 },
                 onAddToPlaylist = { pendingTrack = track },
                 onPlayNext = { app.player.playNext(track) },
+                onAddToQueue = { app.player.addToQueue(track) },
                 onSearchCover = { coverTrack = track },
                 onRemove = if (onRemove == null) null else ({ onRemove(track) }),
             )
@@ -118,6 +119,7 @@ private fun TrackRow(
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
     onSearchCover: () -> Unit,
     onRemove: (() -> Unit)?,
 ) {
@@ -196,6 +198,13 @@ private fun TrackRow(
                 onClick = {
                     menuOpen = false
                     onPlayNext()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_add_to_queue)) },
+                onClick = {
+                    menuOpen = false
+                    onAddToQueue()
                 },
             )
             DropdownMenuItem(

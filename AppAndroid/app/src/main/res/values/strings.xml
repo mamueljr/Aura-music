@@ -110,4 +110,17 @@
     <string name="settings_folders_empty">No audio folders found.</string>
     <string name="settings_folders_count">%1$d files</string>
     <string name="action_done">Done</string>
+    <string name="action_save">Save</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_add_to_queue">Add to queue</string>
+    <string name="queue_save_as_playlist">Save as playlist</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="playlist_rename_title">Rename playlist</string>
+    <string name="sort_title">Sort songs</string>
+    <string name="sort_title_asc">Title (A–Z)</string>
+    <string name="sort_date_added">Recently added</string>
+    <string name="sort_artist">Artist</string>
+    <string name="sort_duration">Duration</string>
+    <string name="sort_most_played">Most played</string>
 </resources>

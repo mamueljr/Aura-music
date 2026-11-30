@@ -98,6 +98,29 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         updateFavoriteCustomLayout(player)
+
+        // Restore last played song (paused) so MiniPlayer is ready immediately on app launch.
+        serviceScope.launch {
+            val lastId = resumePrefs.getLong(KEY_LAST_TRACK_ID, -1L)
+            if (lastId <= 0L) return@launch
+            val tracks = try {
+                loadTracks()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val index = tracks.indexOfFirst { it.id == lastId }
+            if (index < 0) return@launch
+            val lastPos = resumePrefs.getLong(KEY_LAST_POSITION_MS, 0L).coerceAtLeast(0L)
+            val mediaItems = tracks.map { it.toMediaItem() }
+            mainScope.launch {
+                if (player.mediaItemCount == 0) {
+                    player.setMediaItems(mediaItems, index, lastPos)
+                    player.prepare()
+                    updateFavoriteCustomLayout(player)
+                    syncWidget(player)
+                }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = librarySession

@@ -138,29 +138,56 @@ fun CoverFallback(style: CoverStyle, playing: Boolean, modifier: Modifier = Modi
 }
 
 @Composable
+private fun rememberWavePhase(playing: Boolean, speed: Float = 2.4f): Float {
+    var phase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (lastNanos != 0L) {
+                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceAtMost(0.05f)
+                    phase = (phase + dt * speed) % (2f * kotlin.math.PI.toFloat() * 16f)
+                }
+                lastNanos = now
+            }
+        }
+    }
+    return phase
+}
+
+private fun blendBands(position: Float, bass: Float, mid: Float, treble: Float): Float {
+    val p = position.coerceIn(0f, 1f)
+    val lowW = (1f - (p / 0.55f)).coerceIn(0f, 1f)
+    val highW = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)
+    val midW = (1f - abs(p - 0.5f) * 2f).coerceIn(0f, 1f)
+    val sum = (lowW + midW + highW).coerceAtLeast(0.001f)
+    return (bass * lowW + mid * midW + treble * highW) / sum
+}
+
+@Composable
 fun HarmonicBars(playing: Boolean, modifier: Modifier = Modifier) {
     val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
-    val count = 11
+    val phase = rememberWavePhase(playing, speed = 3.2f)
+    val count = 15
     val center = (count - 1) / 2f
+
     val animated = List(count) { i ->
         val dist = abs(i - center) / center
-        val band = when {
-            dist < 0.35f -> levels.bass
-            dist < 0.7f -> levels.mid
-            else -> levels.treble
-        }
-        val harmonic = 0.78f + 0.22f * cos(i * 1.1f)
-        val idle = 0.14f + 0.08f * (1f - dist)
-        val target = if (playing) (band * 5.2f * harmonic).coerceIn(0.14f, 1f) else idle
+        val envelope = 0.42f + 0.58f * cos(dist * (kotlin.math.PI.toFloat() / 2f))
+        val band = blendBands(dist, levels.bass, levels.mid, levels.treble)
+        val wave = 0.72f + 0.28f * sin(phase - dist * 4.2f + i * 0.45f)
+        val idle = 0.10f + 0.08f * envelope
+        val target = if (playing) (band * 5.6f * envelope * wave + 0.08f * envelope).coerceIn(0.10f, 0.96f) else idle
         animateFloatAsState(
             targetValue = target,
-            animationSpec = tween(durationMillis = 85),
+            animationSpec = tween(durationMillis = 120),
             label = "hb$i",
         ).value
     }
 
     Canvas(modifier = modifier) {
-        val gap = 6.dp.toPx()
+        val gap = 5.dp.toPx()
         val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(3f)
         val centerY = size.height / 2f
         val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
@@ -168,19 +195,24 @@ fun HarmonicBars(playing: Boolean, modifier: Modifier = Modifier) {
         animated.forEachIndexed { i, level ->
             val t = i / (count - 1f)
             val topColor = lerp(EsiscomVioletLight, EsiscomCyan, t)
-            val bottomColor = lerp(EsiscomViolet, EsiscomCyan.copy(alpha = 0.7f), t)
+            val bottomColor = lerp(EsiscomViolet, EsiscomCyan.copy(alpha = 0.75f), t)
             val barHeight = (size.height * level).coerceAtLeast(barWidth)
             val x = i * (barWidth + gap)
             val top = centerY - barHeight / 2f
 
+            // Soft ambient bloom behind each capsule
             drawRoundRect(
-                color = topColor.copy(alpha = 0.16f),
-                topLeft = Offset(x - 2f, top - 4f),
-                size = Size(barWidth + 4f, barHeight + 8f),
-                cornerRadius = radius,
+                color = topColor.copy(alpha = 0.14f * level),
+                topLeft = Offset(x - 3f, top - 6f),
+                size = Size(barWidth + 6f, barHeight + 12f),
+                cornerRadius = CornerRadius(barWidth, barWidth),
             )
             drawRoundRect(
-                brush = Brush.verticalGradient(listOf(topColor, bottomColor), startY = top, endY = top + barHeight),
+                brush = Brush.verticalGradient(
+                    listOf(topColor, bottomColor, topColor.copy(alpha = 0.85f)),
+                    startY = top,
+                    endY = top + barHeight,
+                ),
                 topLeft = Offset(x, top),
                 size = Size(barWidth, barHeight),
                 cornerRadius = radius,
@@ -197,30 +229,27 @@ fun EqualizerBars(
     showPeaks: Boolean = false,
 ) {
     val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
-    val peaks = remember(count) { mutableStateListOf<Float>().apply { repeat(count) { add(0.12f) } } }
+    val phase = rememberWavePhase(playing, speed = 3.8f)
+    val peaks = remember(count) { mutableStateListOf<Float>().apply { repeat(count) { add(0.10f) } } }
 
     val heights = List(count) { i ->
         val position = if (count > 1) i / (count - 1f) else 0f
-        val raw = when {
-            position < 0.33f -> levels.bass
-            position < 0.66f -> levels.mid
-            else -> levels.treble
-        }
-        val wobble = 0.8f + 0.2f * sin(i * 1.7f)
-        val target = if (playing) (raw * 5f * wobble).coerceIn(0.1f, 1f) else 0.1f
+        val raw = blendBands(position, levels.bass, levels.mid, levels.treble)
+        val ripple = 0.74f + 0.26f * sin(phase + i * 0.75f)
+        val target = if (playing) (raw * 5.2f * ripple + 0.06f).coerceIn(0.08f, 0.98f) else 0.08f
         val animated by animateFloatAsState(
             targetValue = target,
-            animationSpec = tween(durationMillis = 85),
+            animationSpec = tween(durationMillis = 115),
             label = "eq$i",
         )
         if (showPeaks) {
-            peaks[i] = maxOf(animated, (peaks[i] - 0.015f).coerceAtLeast(0.1f))
+            peaks[i] = maxOf(animated, (peaks[i] - 0.012f).coerceAtLeast(0.08f))
         }
         animated
     }
 
     Canvas(modifier = modifier) {
-        val gap = (size.width / (count * 3.4f)).coerceIn(3f, 10f)
+        val gap = (size.width / (count * 3.2f)).coerceIn(3f, 9f)
         val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(3f)
         val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
 
@@ -233,7 +262,11 @@ fun EqualizerBars(
             val y = size.height - barHeight
 
             drawRoundRect(
-                brush = Brush.verticalGradient(listOf(topColor, baseColor.copy(alpha = 0.75f)), startY = y, endY = size.height),
+                brush = Brush.verticalGradient(
+                    listOf(topColor, baseColor.copy(alpha = 0.72f), baseColor.copy(alpha = 0.28f)),
+                    startY = y,
+                    endY = size.height,
+                ),
                 topLeft = Offset(x, y),
                 size = Size(barWidth, barHeight),
                 cornerRadius = radius,
@@ -244,7 +277,7 @@ fun EqualizerBars(
                 drawRoundRect(
                     color = Color.White.copy(alpha = 0.85f),
                     topLeft = Offset(x, peakY),
-                    size = Size(barWidth, 3.dp.toPx().coerceAtMost(barWidth)),
+                    size = Size(barWidth, 2.5.dp.toPx().coerceAtMost(barWidth)),
                     cornerRadius = radius,
                 )
             }
@@ -255,48 +288,59 @@ fun EqualizerBars(
 @Composable
 fun PulseRings(playing: Boolean, modifier: Modifier = Modifier) {
     val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
-    val bassTarget = if (playing) (levels.bass * 4.5f).coerceIn(0f, 0.45f) else 0f
-    val midTarget = if (playing) (levels.mid * 4.5f).coerceIn(0f, 0.35f) else 0f
-    val bass by animateFloatAsState(bassTarget, tween(90), label = "pulseBass")
-    val mid by animateFloatAsState(midTarget, tween(90), label = "pulseMid")
+    val phase = rememberWavePhase(playing, speed = 1.4f)
+    val bassTarget = if (playing) (levels.bass * 4.5f).coerceIn(0f, 0.48f) else 0f
+    val midTarget = if (playing) (levels.mid * 4.2f).coerceIn(0f, 0.36f) else 0f
+    val bass by animateFloatAsState(bassTarget, tween(130), label = "pulseBass")
+    val mid by animateFloatAsState(midTarget, tween(130), label = "pulseMid")
     val violet = MaterialTheme.colorScheme.primary
     val cyan = MaterialTheme.colorScheme.secondary
 
     Canvas(modifier = modifier) {
         val base = size.minDimension / 2f
-        val outerRadius = base * (0.62f + bass * 0.75f)
-        val midRadius = base * (0.44f + mid * 0.65f)
-        val coreRadius = base * (0.22f + bass * 0.14f)
+        val breathe = 0.04f * sin(phase)
+        val outerRadius = base * (0.64f + bass * 0.72f + breathe)
+        val coreRadius = base * (0.20f + bass * 0.16f)
 
+        // Ambient aurora halo
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(violet.copy(alpha = 0.34f), cyan.copy(alpha = 0.12f), Color.Transparent),
+                colors = listOf(
+                    violet.copy(alpha = 0.36f + bass * 0.25f),
+                    cyan.copy(alpha = 0.16f + mid * 0.2f),
+                    Color.Transparent,
+                ),
                 center = center,
                 radius = outerRadius,
             ),
             radius = outerRadius,
         )
-        drawCircle(
-            color = violet.copy(alpha = 0.35f),
-            radius = outerRadius * 0.86f,
-            style = Stroke(width = 2.dp.toPx()),
-        )
-        drawCircle(
-            color = cyan.copy(alpha = 0.48f),
-            radius = midRadius,
-            style = Stroke(width = 2.5.dp.toPx()),
-        )
+
+        // Three expanding translucent ripple rings
+        for (ring in 0..2) {
+            val progress = ((phase / (2f * kotlin.math.PI.toFloat())) + ring / 3f) % 1f
+            val ringRadius = coreRadius + (base * 0.92f - coreRadius) * progress
+            val ringAlpha = ((1f - progress) * (0.48f + mid * 0.45f)).coerceIn(0f, 0.75f)
+            val ringColor = lerp(violet, cyan, progress)
+            drawCircle(
+                color = ringColor.copy(alpha = ringAlpha),
+                radius = ringRadius,
+                style = Stroke(width = (2.6f - progress * 1.4f).dp.toPx()),
+            )
+        }
+
+        // Luminous orb core
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(EsiscomVioletLight, violet),
+                colors = listOf(Color.White.copy(alpha = 0.9f), EsiscomVioletLight, violet),
                 center = center,
                 radius = coreRadius,
             ),
             radius = coreRadius,
         )
         drawCircle(
-            color = cyan.copy(alpha = 0.7f),
-            radius = coreRadius * 0.32f,
+            color = cyan.copy(alpha = 0.65f),
+            radius = coreRadius * 0.34f,
         )
     }
 }

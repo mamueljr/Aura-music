@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,17 +15,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,8 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
+import com.esiscom.music.data.LibrarySort
 import com.esiscom.music.data.Track
 import com.esiscom.music.data.covers.coverUri
 import com.esiscom.music.ui.components.Artwork
@@ -65,12 +70,29 @@ private data class TrackGroup(
 
 @Composable
 fun LibraryScreen(app: EsiscomApp) {
-    val tracks by app.library.tracks.collectAsState()
-    val loading by app.library.loading.collectAsState()
-    val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    val tracks by app.library.tracks.collectAsStateWithLifecycle()
+    val loading by app.library.loading.collectAsStateWithLifecycle()
+    val covers by app.userData.coverOverrides.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val playCounts by app.userData.playCounts.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val sort by app.libraryFilter.sort.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableStateOf(LibraryTab.SONGS) }
     var selectedGroupName by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingSort by remember { mutableStateOf(false) }
+
+    val sortedTracks = remember(tracks, sort, playCounts) {
+        when (sort) {
+            LibrarySort.TITLE_ASC -> tracks.sortedBy { it.title.lowercase() }
+            LibrarySort.DATE_ADDED_DESC -> tracks.sortedByDescending { it.dateAdded }
+            LibrarySort.ARTIST_ASC -> tracks.sortedWith(
+                compareBy<Track> { it.artist.lowercase() }.thenBy { it.title.lowercase() },
+            )
+            LibrarySort.DURATION_DESC -> tracks.sortedByDescending { it.durationMs }
+            LibrarySort.MOST_PLAYED -> tracks.sortedWith(
+                compareByDescending<Track> { playCounts[it.id] ?: 0 }.thenBy { it.title.lowercase() },
+            )
+        }
+    }
 
     when {
         tracks.isEmpty() && loading -> CenteredMessage(stringResource(R.string.library_loading))
@@ -153,16 +175,32 @@ fun LibraryScreen(app: EsiscomApp) {
                     if (selectedTab == LibraryTab.SONGS) {
                         TrackList(
                             app = app,
-                            tracks = tracks,
+                            tracks = sortedTracks,
                             header = {
-                                Text(
-                                    text = stringResource(R.string.library_count, tracks.size),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.library_count, sortedTracks.size),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    TextButton(onClick = { pickingSort = true }) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Sort,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(stringResource(sort.labelRes()))
+                                    }
+                                }
                             },
-                            onPlay = { index -> app.player.playTracks(tracks, index) },
+                            onPlay = { index -> app.player.playTracks(sortedTracks, index) },
                         )
                     } else {
                         val icon: ImageVector = when (selectedTab) {
@@ -234,4 +272,44 @@ fun LibraryScreen(app: EsiscomApp) {
             }
         }
     }
+
+    if (pickingSort) {
+        AlertDialog(
+            onDismissRequest = { pickingSort = false },
+            title = { Text(stringResource(R.string.sort_title)) },
+            text = {
+                Column {
+                    LibrarySort.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    app.libraryFilter.setSort(option)
+                                    pickingSort = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = sort == option, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(option.labelRes()), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickingSort = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+private fun LibrarySort.labelRes(): Int = when (this) {
+    LibrarySort.TITLE_ASC -> R.string.sort_title_asc
+    LibrarySort.DATE_ADDED_DESC -> R.string.sort_date_added
+    LibrarySort.ARTIST_ASC -> R.string.sort_artist
+    LibrarySort.DURATION_DESC -> R.string.sort_duration
+    LibrarySort.MOST_PLAYED -> R.string.sort_most_played
 }

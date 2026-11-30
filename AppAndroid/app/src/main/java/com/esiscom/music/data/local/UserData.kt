@@ -69,6 +69,9 @@ interface UserDataDao {
     @Insert
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
 
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    suspend fun renamePlaylist(id: Long, name: String)
+
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun deletePlaylist(id: Long)
 
@@ -104,6 +107,9 @@ interface UserDataDao {
 
     @Query("SELECT * FROM play_history ORDER BY lastPlayedAt DESC LIMIT 20")
     fun recentHistory(): Flow<List<PlayHistoryEntity>>
+
+    @Query("SELECT * FROM play_history")
+    fun allHistory(): Flow<List<PlayHistoryEntity>>
 
     @Query("SELECT * FROM play_history WHERE trackId = :trackId")
     suspend fun historyFor(trackId: Long): PlayHistoryEntity?
