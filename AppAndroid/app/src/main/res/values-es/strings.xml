@@ -100,4 +100,14 @@
     <string name="sleep_timer_minutes">%1$d min</string>
     <string name="library_permission_denied_text">Se denegó el permiso de audio. Actívalo en los ajustes de la app para que ESISCOM Music pueda leer tu biblioteca.</string>
     <string name="library_permission_open_settings">Abrir ajustes</string>
+    <string name="settings_filter_non_music_title">Ocultar notas de voz y grabaciones</string>
+    <string name="settings_filter_non_music_subtitle">Excluye WhatsApp, Telegram, llamadas y tonos</string>
+    <string name="settings_min_duration_title">Duración mínima</string>
+    <string name="settings_min_duration_off">Sin límite</string>
+    <string name="settings_min_duration_sec">%1$d segundos</string>
+    <string name="settings_folders_title">Carpetas de biblioteca</string>
+    <string name="settings_folders_subtitle">%1$d de %2$d carpetas activas</string>
+    <string name="settings_folders_empty">No se encontraron carpetas con audio.</string>
+    <string name="settings_folders_count">%1$d archivos</string>
+    <string name="action_done">Listo</string>
 </resources>

@@ -27,9 +27,20 @@ object MediaStoreScanner {
         pathColumn,
     )
 
-    suspend fun scan(context: Context): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun scan(
+        context: Context,
+        filter: LibraryFilterConfig? = null,
+    ): List<Track> {
+        val all = scanAll(context)
+        return if (filter == null) all else all.filter { AudioFilter.shouldInclude(it, filter) }
+    }
+
+    suspend fun scanAll(context: Context): List<Track> = withContext(Dispatchers.IO) {
         val tracks = mutableListOf<Track>()
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
+            " AND ${MediaStore.Audio.Media.IS_ALARM} = 0" +
+            " AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0" +
+            " AND ${MediaStore.Audio.Media.IS_RINGTONE} = 0"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
         context.contentResolver.query(
@@ -60,6 +71,7 @@ object MediaStoreScanner {
                     durationMs = cursor.getLong(durationCol),
                     uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
                     folder = folder,
+                    relativePath = rawPath,
                 )
             }
         }

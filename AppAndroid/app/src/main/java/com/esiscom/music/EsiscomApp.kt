@@ -2,6 +2,7 @@ package com.esiscom.music
 
 import android.app.Application
 import androidx.room.Room
+import com.esiscom.music.data.LibraryFilterPrefs
 import com.esiscom.music.data.LibraryRepository
 import com.esiscom.music.data.VisualPrefs
 import com.esiscom.music.data.local.AppDatabase
@@ -16,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 
 class EsiscomApp : Application() {
     lateinit var player: PlayerController
+        private set
+    lateinit var libraryFilter: LibraryFilterPrefs
         private set
     lateinit var library: LibraryRepository
         private set
@@ -32,7 +35,8 @@ class EsiscomApp : Application() {
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
         player = PlayerController(this)
-        library = LibraryRepository(this, scope)
+        libraryFilter = LibraryFilterPrefs(this)
+        library = LibraryRepository(this, scope, libraryFilter)
         userData = UserDataRepository(database.userDataDao())
         visualPrefs = VisualPrefs(this)
     }

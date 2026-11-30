@@ -163,7 +163,9 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun loadTracks(): List<Track> {
         val app = application as EsiscomApp
-        return app.library.tracks.value.ifEmpty { MediaStoreScanner.scan(this) }
+        return app.library.tracks.value.ifEmpty {
+            MediaStoreScanner.scan(this, app.libraryFilter.config.value)
+        }
     }
 
     private suspend fun loadFavoriteTracks(): List<Track> {

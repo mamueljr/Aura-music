@@ -100,4 +100,14 @@
     <string name="sleep_timer_minutes">%1$d min</string>
     <string name="library_permission_denied_text">Audio permission was denied. Enable it in app settings so ESISCOM Music can read your library.</string>
     <string name="library_permission_open_settings">Open settings</string>
+    <string name="settings_filter_non_music_title">Hide voice notes &amp; recordings</string>
+    <string name="settings_filter_non_music_subtitle">Exclude WhatsApp, Telegram, calls and system sounds</string>
+    <string name="settings_min_duration_title">Minimum song duration</string>
+    <string name="settings_min_duration_off">No limit</string>
+    <string name="settings_min_duration_sec">%1$d seconds</string>
+    <string name="settings_folders_title">Library folders</string>
+    <string name="settings_folders_subtitle">%1$d of %2$d folders enabled</string>
+    <string name="settings_folders_empty">No audio folders found.</string>
+    <string name="settings_folders_count">%1$d files</string>
+    <string name="action_done">Done</string>
 </resources>
