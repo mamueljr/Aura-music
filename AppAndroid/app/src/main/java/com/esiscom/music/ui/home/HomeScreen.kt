@@ -97,7 +97,7 @@ fun HomeScreen(app: EsiscomApp) {
                 Image(
                     painter = painterResource(R.drawable.ic_esiscom_e),
                     contentDescription = null,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(36.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column {

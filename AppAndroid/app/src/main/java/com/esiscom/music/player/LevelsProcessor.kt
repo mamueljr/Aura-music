@@ -39,11 +39,13 @@ class LevelsProcessor : BaseAudioProcessor() {
         // back EMPTY_BUFFER or a recycled buffer.
         val source = inputBuffer.duplicate()
         val size = source.remaining()
-        try {
-            analyze(source.asReadOnlyBuffer())
-        } catch (e: Exception) {
-            // Visuals must never be able to break playback.
-            resetState()
+        if (AudioAnalysis.hasObservers) {
+            try {
+                analyze(source.asReadOnlyBuffer())
+            } catch (e: Exception) {
+                // Visuals must never be able to break playback.
+                resetState()
+            }
         }
         val output = replaceOutputBuffer(size)
         output.put(source)

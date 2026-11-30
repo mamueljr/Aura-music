@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +89,7 @@ fun PlaylistsScreen(
         }
         items(playlists, key = { it.id }) { playlist ->
             ListCard(
-                icon = Icons.Filled.PlaylistPlay,
+                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                 title = playlist.name,
                 onClick = { onOpenPlaylist(playlist.id) },
                 trailing = {
@@ -145,7 +145,7 @@ fun PlaylistDetailScreen(
         ) {
             BigButton(
                 text = stringResource(R.string.action_play_all),
-                icon = Icons.Filled.PlaylistPlay,
+                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                 enabled = tracks.isNotEmpty(),
                 modifier = Modifier.weight(1f),
                 onClick = { app.player.playTracks(tracks, 0) },

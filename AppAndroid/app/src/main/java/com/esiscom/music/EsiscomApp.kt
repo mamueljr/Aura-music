@@ -8,6 +8,7 @@ import com.esiscom.music.data.local.AppDatabase
 import com.esiscom.music.data.local.MIGRATION_1_2
 import com.esiscom.music.data.local.MIGRATION_2_3
 import com.esiscom.music.data.local.UserDataRepository
+import com.esiscom.music.player.AudioEffectsManager
 import com.esiscom.music.player.PlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ class EsiscomApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AudioEffectsManager.init(this)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val database = Room.databaseBuilder(this, AppDatabase::class.java, "esiscom_music.db")
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3)

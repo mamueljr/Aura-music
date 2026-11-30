@@ -4,8 +4,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.esiscom.music.data.Track
 
-fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
-    .setMediaId(id.toString())
+fun Track.toMediaItem(mediaId: String = id.toString()): MediaItem = MediaItem.Builder()
+    .setMediaId(mediaId)
     .setUri(uri)
     .setMediaMetadata(
         MediaMetadata.Builder()

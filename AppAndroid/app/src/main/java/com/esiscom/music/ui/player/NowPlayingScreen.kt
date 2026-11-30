@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -104,10 +105,10 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
-    val state by app.player.state.collectAsState()
-    val favoriteIds by app.userData.favoriteIds.collectAsState(initial = emptySet())
+    val state by app.player.state.collectAsStateWithLifecycle()
+    val favoriteIds by app.userData.favoriteIds.collectAsStateWithLifecycle(initialValue = emptySet())
     val scope = rememberCoroutineScope()
-    val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    val covers by app.userData.coverOverrides.collectAsStateWithLifecycle(initialValue = emptyMap())
     val haptics = LocalHapticFeedback.current
     var pickingCover by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
@@ -447,7 +448,12 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 1_500,
+                                repeatDelayMillis = 2_000,
+                                velocity = 36.dp,
+                            ),
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
@@ -455,7 +461,12 @@ fun NowPlayingScreen(app: EsiscomApp, onClose: () -> Unit) {
                             style = MaterialTheme.typography.titleMedium,
                             color = mutedWhite,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 2_000,
+                                repeatDelayMillis = 2_500,
+                                velocity = 32.dp,
+                            ),
                         )
                     }
                     IconButton(

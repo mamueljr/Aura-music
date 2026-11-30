@@ -1,5 +1,7 @@
 package com.esiscom.music.player
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +16,7 @@ data class EqBand(
 
 data class AudioEffectsState(
     val available: Boolean = false,
+    val bassAvailable: Boolean = false,
     val enabled: Boolean = false,
     val minLevelMb: Short = -1500,
     val maxLevelMb: Short = 1500,
@@ -25,6 +28,13 @@ data class AudioEffectsState(
 
 object AudioEffectsManager {
 
+    private const val PREFS_NAME = "esiscom_audio_effects"
+    private const val KEY_ENABLED = "enabled"
+    private const val KEY_PRESET = "active_preset"
+    private const val KEY_BASS = "bass_strength"
+    private const val KEY_BAND_PREFIX = "band_"
+
+    private var prefs: SharedPreferences? = null
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var attachedSessionId: Int = 0
@@ -32,38 +42,86 @@ object AudioEffectsManager {
     private val _state = MutableStateFlow(AudioEffectsState())
     val state: StateFlow<AudioEffectsState> = _state.asStateFlow()
 
+    fun init(context: Context) {
+        if (prefs != null) return
+        val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs = p
+        _state.value = _state.value.copy(
+            enabled = p.getBoolean(KEY_ENABLED, false),
+            activePreset = p.getInt(KEY_PRESET, -1),
+            bassStrength = p.getInt(KEY_BASS, 0).coerceIn(0, 1000).toShort(),
+        )
+    }
+
     fun attach(audioSessionId: Int) {
         if (audioSessionId == 0 || audioSessionId == attachedSessionId) return
         release()
         attachedSessionId = audioSessionId
-        try {
-            val eq = Equalizer(0, audioSessionId).apply { enabled = _state.value.enabled }
-            val bass = BassBoost(0, audioSessionId).apply {
-                enabled = _state.value.enabled
-                if (strengthSupported) setStrength(_state.value.bassStrength)
+
+        val desiredEnabled = _state.value.enabled
+        val desiredPreset = _state.value.activePreset
+        val desiredBass = _state.value.bassStrength
+
+        equalizer = try {
+            Equalizer(0, audioSessionId).apply {
+                enabled = desiredEnabled
+                if (desiredPreset in 0 until numberOfPresets) {
+                    usePreset(desiredPreset.toShort())
+                } else {
+                    val range = bandLevelRange
+                    val savedPrefs = prefs
+                    if (savedPrefs != null) {
+                        for (i in 0 until numberOfBands) {
+                            val key = "$KEY_BAND_PREFIX$i"
+                            if (savedPrefs.contains(key)) {
+                                val lvl = savedPrefs.getInt(key, 0)
+                                    .coerceIn(range[0].toInt(), range[1].toInt())
+                                    .toShort()
+                                setBandLevel(i.toShort(), lvl)
+                            }
+                        }
+                    }
+                }
             }
-            equalizer = eq
-            bassBoost = bass
-            publish()
         } catch (_: Exception) {
-            release()
-            _state.value = AudioEffectsState(available = false)
+            null
         }
+
+        bassBoost = try {
+            BassBoost(0, audioSessionId).apply {
+                enabled = desiredEnabled
+                if (strengthSupported) {
+                    setStrength(desiredBass.coerceIn(0, 1000))
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        publish()
     }
 
     fun setEnabled(enabled: Boolean) {
         try {
             equalizer?.enabled = enabled
-            bassBoost?.enabled = enabled
-            _state.value = _state.value.copy(enabled = enabled)
         } catch (_: Exception) {
         }
+        try {
+            bassBoost?.enabled = enabled
+        } catch (_: Exception) {
+        }
+        prefs?.edit()?.putBoolean(KEY_ENABLED, enabled)?.apply()
+        _state.value = _state.value.copy(enabled = enabled)
     }
 
     fun setBandLevel(bandIndex: Short, levelMb: Short) {
         try {
             val eq = equalizer ?: return
             eq.setBandLevel(bandIndex, levelMb)
+            prefs?.edit()
+                ?.putInt(KEY_PRESET, -1)
+                ?.putInt("$KEY_BAND_PREFIX$bandIndex", levelMb.toInt())
+                ?.apply()
             _state.value = _state.value.copy(activePreset = -1)
             publish()
         } catch (_: Exception) {
@@ -74,6 +132,7 @@ object AudioEffectsManager {
         try {
             val eq = equalizer ?: return
             eq.usePreset(presetIndex)
+            prefs?.edit()?.putInt(KEY_PRESET, presetIndex.toInt())?.apply()
             _state.value = _state.value.copy(activePreset = presetIndex.toInt())
             publish()
         } catch (_: Exception) {
@@ -84,8 +143,11 @@ object AudioEffectsManager {
         try {
             val bb = bassBoost ?: return
             if (bb.strengthSupported) {
-                bb.setStrength(strength.coerceIn(0, 1000))
-                _state.value = _state.value.copy(bassStrength = bb.roundedStrength)
+                val clamped = strength.coerceIn(0, 1000)
+                bb.setStrength(clamped)
+                val rounded = bb.roundedStrength
+                prefs?.edit()?.putInt(KEY_BASS, rounded.toInt())?.apply()
+                _state.value = _state.value.copy(bassStrength = rounded)
             }
         } catch (_: Exception) {
         }
@@ -106,25 +168,39 @@ object AudioEffectsManager {
     }
 
     private fun publish() {
-        val eq = equalizer ?: return
-        val range = eq.bandLevelRange
-        val bandCount = eq.numberOfBands
-        val bands = (0 until bandCount).map { i ->
-            val idx = i.toShort()
-            val hz = eq.getCenterFreq(idx) / 1000
-            val label = if (hz >= 1000) "${hz / 1000}k" else "$hz"
-            EqBand(index = idx, label = label, levelMb = eq.getBandLevel(idx))
+        val eq = equalizer
+        val bb = bassBoost
+        if (eq == null && bb == null) {
+            _state.value = _state.value.copy(available = false, bassAvailable = false)
+            return
         }
-        val presets = (0 until eq.numberOfPresets).map { eq.getPresetName(it.toShort()) }
+        val bands = if (eq != null) {
+            val bandCount = eq.numberOfBands
+            (0 until bandCount).map { i ->
+                val idx = i.toShort()
+                val hz = eq.getCenterFreq(idx) / 1000
+                val label = if (hz >= 1000) "${hz / 1000}k" else "$hz"
+                EqBand(index = idx, label = label, levelMb = eq.getBandLevel(idx))
+            }
+        } else {
+            emptyList()
+        }
+        val range = eq?.bandLevelRange ?: shortArrayOf(-1500, 1500)
+        val presets = if (eq != null) {
+            (0 until eq.numberOfPresets).map { eq.getPresetName(it.toShort()) }
+        } else {
+            emptyList()
+        }
         _state.value = AudioEffectsState(
-            available = true,
-            enabled = eq.enabled,
+            available = eq != null || (bb?.strengthSupported == true),
+            bassAvailable = bb?.strengthSupported == true,
+            enabled = eq?.enabled ?: bb?.enabled ?: _state.value.enabled,
             minLevelMb = range[0],
             maxLevelMb = range[1],
             bands = bands,
             presets = presets,
             activePreset = _state.value.activePreset,
-            bassStrength = bassBoost?.roundedStrength ?: 0,
+            bassStrength = bb?.roundedStrength ?: _state.value.bassStrength,
         )
     }
 }

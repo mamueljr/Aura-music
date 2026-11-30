@@ -20,13 +20,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
 import com.esiscom.music.player.AudioEffectsManager
@@ -38,8 +38,8 @@ fun AudioEffectsSheet(
     app: EsiscomApp,
     onDismiss: () -> Unit,
 ) {
-    val eqState by AudioEffectsManager.state.collectAsState()
-    val sleepRemaining by app.player.sleepTimerRemainingMs.collectAsState()
+    val eqState by AudioEffectsManager.state.collectAsStateWithLifecycle()
+    val sleepRemaining by app.player.sleepTimerRemainingMs.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -158,18 +158,20 @@ fun AudioEffectsSheet(
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.eq_bass_boost),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Slider(
-                    value = eqState.bassStrength.toFloat(),
-                    enabled = eqState.enabled,
-                    onValueChange = { AudioEffectsManager.setBassStrength(it.toInt().toShort()) },
-                    valueRange = 0f..1000f,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (eqState.bassAvailable) {
+                    Text(
+                        text = stringResource(R.string.eq_bass_boost),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Slider(
+                        value = eqState.bassStrength.toFloat(),
+                        enabled = eqState.enabled,
+                        onValueChange = { AudioEffectsManager.setBassStrength(it.toInt().toShort()) },
+                        valueRange = 0f..1000f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
         }

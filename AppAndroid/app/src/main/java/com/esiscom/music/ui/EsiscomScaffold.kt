@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -61,12 +61,13 @@ import com.esiscom.music.ui.playlists.PlaylistDetailScreen
 import com.esiscom.music.ui.playlists.PlaylistsScreen
 import com.esiscom.music.ui.search.SearchScreen
 import com.esiscom.music.ui.settings.SettingsScreen
+import kotlinx.coroutines.delay
 
 private enum class Tab(val route: String, val labelRes: Int, val icon: ImageVector) {
     Home("home", R.string.tab_home, Icons.Filled.Home),
     Library("library", R.string.tab_library, Icons.AutoMirrored.Filled.List),
     Search("search", R.string.tab_search, Icons.Filled.Search),
-    Playlists("playlists", R.string.tab_playlists, Icons.Filled.PlaylistPlay),
+    Playlists("playlists", R.string.tab_playlists, Icons.AutoMirrored.Filled.PlaylistPlay),
     Settings("settings", R.string.tab_settings, Icons.Filled.Settings),
 }
 
@@ -77,7 +78,7 @@ private const val ABOUT_ROUTE = "about"
 @Composable
 fun EsiscomScaffold() {
     val app = LocalContext.current.applicationContext as EsiscomApp
-    val coverStyle by app.visualPrefs.style.collectAsState()
+    val coverStyle by app.visualPrefs.style.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalCoverStyle provides coverStyle) {
         PermissionGate(app) {
             MainScaffold(app)
@@ -87,13 +88,27 @@ fun EsiscomScaffold() {
 
 @Composable
 private fun MainScaffold(app: EsiscomApp) {
-    val playerState by app.player.state.collectAsState()
-    val coverOverrides by app.userData.coverOverrides.collectAsState(initial = emptyMap())
+    val playerState by app.player.state.collectAsStateWithLifecycle()
+    val coverOverrides by app.userData.coverOverrides.collectAsStateWithLifecycle(initialValue = emptyMap())
     val attemptedCovers = remember { mutableSetOf<Long>() }
+    val recordedTrack = remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(playerState.mediaId, playerState.isPlaying) {
+        val id = playerState.mediaId ?: return@LaunchedEffect
+        if (!playerState.isPlaying || recordedTrack.value == id) return@LaunchedEffect
+        val thresholdMs = if (playerState.durationMs in 1L..30_000L) {
+            (playerState.durationMs / 2L).coerceAtLeast(2_000L)
+        } else {
+            15_000L
+        }
+        delay(thresholdMs)
+        app.userData.recordPlay(id)
+        recordedTrack.value = id
+    }
+
     LaunchedEffect(playerState.mediaId) {
         val id = playerState.mediaId ?: return@LaunchedEffect
         val title = playerState.title ?: return@LaunchedEffect
-        app.userData.recordPlay(id)
         if (id in attemptedCovers || id in coverOverrides) return@LaunchedEffect
         attemptedCovers += id
         autoCover(app, app.userData, id, title, playerState.artist.orEmpty())

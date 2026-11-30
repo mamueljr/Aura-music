@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -139,7 +139,7 @@ fun CoverFallback(style: CoverStyle, playing: Boolean, modifier: Modifier = Modi
 
 @Composable
 fun HarmonicBars(playing: Boolean, modifier: Modifier = Modifier) {
-    val levels by AudioAnalysis.levels.collectAsState()
+    val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
     val count = 11
     val center = (count - 1) / 2f
     val animated = List(count) { i ->
@@ -196,7 +196,7 @@ fun EqualizerBars(
     modifier: Modifier = Modifier,
     showPeaks: Boolean = false,
 ) {
-    val levels by AudioAnalysis.levels.collectAsState()
+    val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
     val peaks = remember(count) { mutableStateListOf<Float>().apply { repeat(count) { add(0.12f) } } }
 
     val heights = List(count) { i ->
@@ -254,7 +254,7 @@ fun EqualizerBars(
 
 @Composable
 fun PulseRings(playing: Boolean, modifier: Modifier = Modifier) {
-    val levels by AudioAnalysis.levels.collectAsState()
+    val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
     val bassTarget = if (playing) (levels.bass * 4.5f).coerceIn(0f, 0.45f) else 0f
     val midTarget = if (playing) (levels.mid * 4.5f).coerceIn(0f, 0.35f) else 0f
     val bass by animateFloatAsState(bassTarget, tween(90), label = "pulseBass")
@@ -318,7 +318,7 @@ fun VinylDisc(playing: Boolean, modifier: Modifier = Modifier) {
         }
     }
 
-    val levels by AudioAnalysis.levels.collectAsState()
+    val levels by AudioAnalysis.levels.collectAsStateWithLifecycle()
     val pulse by animateFloatAsState(
         targetValue = if (playing) (levels.bass * 3f).coerceIn(0f, 0.08f) else 0f,
         animationSpec = tween(90),

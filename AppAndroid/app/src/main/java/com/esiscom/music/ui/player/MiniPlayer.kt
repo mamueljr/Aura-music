@@ -1,6 +1,7 @@
 package com.esiscom.music.ui.player
 
 import android.net.Uri
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -140,7 +141,12 @@ fun MiniPlayer(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 1_500,
+                                repeatDelayMillis = 2_000,
+                                velocity = 36.dp,
+                            ),
                         )
                         Text(
                             text = state.artist ?: stringResource(R.string.unknown_artist),

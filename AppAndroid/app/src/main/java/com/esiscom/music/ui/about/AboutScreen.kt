@@ -46,7 +46,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Image(
                 painter = painterResource(R.drawable.ic_esiscom_e),
                 contentDescription = null,
-                modifier = Modifier.size(112.dp),
+                modifier = Modifier.size(76.dp),
             )
             Spacer(Modifier.height(20.dp))
             Text(

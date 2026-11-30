@@ -1,6 +1,7 @@
 package com.esiscom.music.data.lyrics
 
 import android.content.Context
+import com.esiscom.music.BuildConfig
 import com.esiscom.music.data.covers.CoverSearch
 import java.io.File
 import java.net.HttpURLConnection
@@ -23,6 +24,12 @@ data class LyricsResult(
     val isEmpty: Boolean get() = synced.isEmpty() && plain.isNullOrBlank()
 }
 
+private sealed interface HttpResponse {
+    data class Ok(val body: String) : HttpResponse
+    data object NotFound : HttpResponse
+    data object NetworkError : HttpResponse
+}
+
 object LyricsService {
 
     suspend fun fetch(
@@ -43,15 +50,32 @@ object LyricsService {
         val cleanArtist = CoverSearch.cleanTerm(artist)
         if (cleanTitle.isBlank()) return@withContext LyricsResult(emptyList(), null)
 
-        val fetched = queryExact(cleanTitle, cleanArtist, album, durationMs)
-            ?: querySearch(listOf(cleanArtist, cleanTitle).filter { it.isNotBlank() }.joinToString(" "))
-            ?: LyricsResult(emptyList(), null)
+        var networkFailed = false
+        val exact = queryExact(cleanTitle, cleanArtist, album, durationMs) { networkFailed = true }
+        val fetched = exact
+            ?: querySearch(listOf(cleanArtist, cleanTitle).filter { it.isNotBlank() }.joinToString(" ")) {
+                networkFailed = true
+            }
 
-        saveCache(cacheFile, fetched)
-        fetched
+        if (fetched != null) {
+            saveCache(cacheFile, fetched)
+            return@withContext fetched
+        }
+        val empty = LyricsResult(emptyList(), null)
+        // Only cache negative results when the server actually responded (not on offline/timeout errors).
+        if (!networkFailed) {
+            saveCache(cacheFile, empty)
+        }
+        empty
     }
 
-    private fun queryExact(title: String, artist: String, album: String, durationMs: Long): LyricsResult? {
+    private fun queryExact(
+        title: String,
+        artist: String,
+        album: String,
+        durationMs: Long,
+        onNetworkError: () -> Unit,
+    ): LyricsResult? {
         if (artist.isBlank()) return null
         val params = buildString {
             append("track_name=").append(URLEncoder.encode(title, "UTF-8"))
@@ -63,15 +87,36 @@ object LyricsService {
                 append("&duration=").append(durationMs / 1000)
             }
         }
-        val body = get("https://lrclib.net/api/get?$params") ?: return null
-        return parseItem(JSONObject(body))
+        return when (val res = get("https://lrclib.net/api/get?$params")) {
+            is HttpResponse.Ok -> try {
+                parseItem(JSONObject(res.body))
+            } catch (_: Exception) {
+                null
+            }
+            HttpResponse.NotFound -> null
+            HttpResponse.NetworkError -> {
+                onNetworkError()
+                null
+            }
+        }
     }
 
-    private fun querySearch(query: String): LyricsResult? {
+    private fun querySearch(query: String, onNetworkError: () -> Unit): LyricsResult? {
         if (query.isBlank()) return null
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val body = get("https://lrclib.net/api/search?q=$encoded") ?: return null
-        val arr = JSONArray(body)
+        val body = when (val res = get("https://lrclib.net/api/search?q=$encoded")) {
+            is HttpResponse.Ok -> res.body
+            HttpResponse.NotFound -> return null
+            HttpResponse.NetworkError -> {
+                onNetworkError()
+                return null
+            }
+        }
+        val arr = try {
+            JSONArray(body)
+        } catch (_: Exception) {
+            return null
+        }
         if (arr.length() == 0) return null
         for (i in 0 until arr.length()) {
             val item = arr.getJSONObject(i)
@@ -141,23 +186,26 @@ object LyricsService {
         }
     }
 
-    private fun get(url: String): String? {
+    private fun get(url: String): HttpResponse {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
-                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("User-Agent", userAgent)
             }
-            if (connection.responseCode !in 200..299) return null
-            connection.inputStream.bufferedReader().use { it.readText() }
+            when (connection.responseCode) {
+                in 200..299 -> HttpResponse.Ok(connection.inputStream.bufferedReader().use { it.readText() })
+                404 -> HttpResponse.NotFound
+                else -> HttpResponse.NetworkError
+            }
         } catch (_: Exception) {
-            null
+            HttpResponse.NetworkError
         } finally {
             connection?.disconnect()
         }
     }
 
     private const val TIMEOUT_MS = 10_000
-    private const val USER_AGENT = "ESISCOM-Music-Android/0.1 (https://www.esiscom.com)"
+    private val userAgent: String = "ESISCOM-Music-Android/${BuildConfig.VERSION_NAME} (https://www.esiscom.com)"
 }

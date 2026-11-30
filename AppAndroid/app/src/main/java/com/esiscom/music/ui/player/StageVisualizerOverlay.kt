@@ -2,6 +2,7 @@ package com.esiscom.music.ui.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,8 +111,13 @@ fun StageVisualizerOverlay(
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    initialDelayMillis = 1_500,
+                    repeatDelayMillis = 2_000,
+                    velocity = 36.dp,
+                ),
             )
             Text(
                 text = state.artist ?: stringResource(R.string.unknown_artist),

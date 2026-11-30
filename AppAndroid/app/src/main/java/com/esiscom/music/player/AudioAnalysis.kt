@@ -14,6 +14,9 @@ object AudioAnalysis {
     private val _levels = MutableStateFlow(Levels())
     val levels: StateFlow<Levels> = _levels.asStateFlow()
 
+    val hasObservers: Boolean
+        get() = _levels.subscriptionCount.value > 0
+
     fun publish(levels: Levels) {
         _levels.value = levels
     }

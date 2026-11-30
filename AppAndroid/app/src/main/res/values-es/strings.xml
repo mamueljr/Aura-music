@@ -98,4 +98,6 @@
     <string name="sleep_timer_title">Temporizador de sueño</string>
     <string name="sleep_timer_off">Desactivado</string>
     <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="library_permission_denied_text">Se denegó el permiso de audio. Actívalo en los ajustes de la app para que ESISCOM Music pueda leer tu biblioteca.</string>
+    <string name="library_permission_open_settings">Abrir ajustes</string>
 </resources>
