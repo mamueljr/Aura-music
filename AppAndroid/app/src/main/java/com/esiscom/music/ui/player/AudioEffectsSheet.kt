@@ -100,6 +100,79 @@ fun AudioEffectsSheet(
                 }
             }
 
+            HorizontalDivider()
+
+            // Playback Speed & Skip Silence
+            Text(
+                text = stringResource(R.string.playback_speed_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
+                    val label = if (speed == 1.0f) "1.0x" else "${speed}x"
+                    FilterChip(
+                        selected = kotlin.math.abs(eqState.playbackSpeed - speed) < 0.01f,
+                        onClick = { AudioEffectsManager.setPlaybackSpeed(speed) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.skip_silence_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Switch(
+                    checked = eqState.skipSilence,
+                    onCheckedChange = { AudioEffectsManager.setSkipSilence(it) },
+                )
+            }
+
+            HorizontalDivider()
+
+            // Crossfade section
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.crossfade_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Switch(
+                    checked = eqState.crossfadeEnabled,
+                    onCheckedChange = { AudioEffectsManager.setCrossfadeEnabled(it) },
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(5, 7, 9, 11, 15).forEach { sec ->
+                    FilterChip(
+                        selected = eqState.crossfadeSeconds == sec,
+                        enabled = eqState.crossfadeEnabled,
+                        onClick = { AudioEffectsManager.setCrossfadeSeconds(sec) },
+                        label = { Text(stringResource(R.string.crossfade_seconds, sec)) },
+                    )
+                }
+            }
+
             if (eqState.available) {
                 HorizontalDivider()
 

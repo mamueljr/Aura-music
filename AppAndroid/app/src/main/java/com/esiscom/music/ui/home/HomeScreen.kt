@@ -2,6 +2,7 @@ package com.esiscom.music.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
 import com.esiscom.music.data.Track
@@ -60,15 +62,29 @@ private data class HomeCollection(
 
 @Composable
 fun HomeScreen(app: EsiscomApp) {
-    val tracks by app.library.tracks.collectAsState()
-    val loading by app.library.loading.collectAsState()
-    val playerState by app.player.state.collectAsState()
-    val covers by app.userData.coverOverrides.collectAsState(initial = emptyMap())
-    val recentIds by app.userData.recentTrackIds.collectAsState(initial = emptyList())
+    val tracks by app.library.tracks.collectAsStateWithLifecycle()
+    val loading by app.library.loading.collectAsStateWithLifecycle()
+    val playerState by app.player.state.collectAsStateWithLifecycle()
+    val covers by app.userData.coverOverrides.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val recentIds by app.userData.recentTrackIds.collectAsStateWithLifecycle(initialValue = emptyList())
+    val playCounts by app.userData.playCounts.collectAsStateWithLifecycle(initialValue = emptyMap())
 
     val recentTracks = remember(recentIds, tracks) {
         val byId = tracks.associateBy { it.id }
         recentIds.mapNotNull { byId[it] }
+    }
+
+    val mostPlayedTracks = remember(playCounts, tracks) {
+        if (playCounts.isEmpty()) emptyList()
+        else tracks.filter { (playCounts[it.id] ?: 0) > 0 }
+            .sortedByDescending { playCounts[it.id] ?: 0 }
+            .take(15)
+    }
+
+    val recentlyAddedTracks = remember(tracks) {
+        tracks.filter { it.dateAdded > 0L }
+            .sortedByDescending { it.dateAdded }
+            .take(15)
     }
 
     val collections = remember(tracks) {
@@ -163,7 +179,12 @@ fun HomeScreen(app: EsiscomApp) {
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    initialDelayMillis = 1_500,
+                                    repeatDelayMillis = 2_000,
+                                    velocity = 36.dp,
+                                ),
                             )
                             Text(
                                 text = playerState.artist ?: stringResource(R.string.unknown_artist),
@@ -225,53 +246,49 @@ fun HomeScreen(app: EsiscomApp) {
 
         if (recentTracks.isNotEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.home_recent),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                TrackCarousel(
+                    title = stringResource(R.string.home_recent),
+                    items = recentTracks,
+                    covers = covers,
+                    subtitleFor = { it.artist.ifBlank { stringResource(R.string.unknown_artist) } },
+                    onPick = { track ->
+                        val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        app.player.playTracks(tracks, idx)
+                    },
                 )
             }
+        }
+
+        if (mostPlayedTracks.isNotEmpty()) {
             item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(recentTracks, key = { it.id }) { track ->
-                        val cardShape = RoundedCornerShape(14.dp)
-                        Column(
-                            modifier = Modifier
-                                .width(124.dp)
-                                .clip(cardShape)
-                                .clickable {
-                                    val idx = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-                                    app.player.playTracks(tracks, idx)
-                                },
-                        ) {
-                            Artwork(
-                                uri = covers.coverUri(track.id) ?: track.artworkUri,
-                                shape = cardShape,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .clip(cardShape),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = track.title.ifBlank { stringResource(R.string.unknown_title) },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = track.artist.ifBlank { stringResource(R.string.unknown_artist) },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                TrackCarousel(
+                    title = stringResource(R.string.home_most_played),
+                    items = mostPlayedTracks,
+                    covers = covers,
+                    subtitleFor = { track ->
+                        val count = playCounts[track.id] ?: 0
+                        stringResource(R.string.home_plays_count, count)
+                    },
+                    onPick = { track ->
+                        val idx = mostPlayedTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        app.player.playTracks(mostPlayedTracks, idx)
+                    },
+                )
+            }
+        }
+
+        if (recentlyAddedTracks.isNotEmpty()) {
+            item {
+                TrackCarousel(
+                    title = stringResource(R.string.home_recently_added),
+                    items = recentlyAddedTracks,
+                    covers = covers,
+                    subtitleFor = { it.artist.ifBlank { stringResource(R.string.unknown_artist) } },
+                    onPick = { track ->
+                        val idx = recentlyAddedTracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                        app.player.playTracks(recentlyAddedTracks, idx)
+                    },
+                )
             }
         }
 
@@ -328,6 +345,58 @@ fun HomeScreen(app: EsiscomApp) {
                     if (pair.size == 1) {
                         Spacer(Modifier.weight(1f))
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackCarousel(
+    title: String,
+    items: List<Track>,
+    covers: Map<Long, String>,
+    subtitleFor: @Composable (Track) -> String,
+    onPick: (Track) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items, key = { it.id }) { track ->
+                val cardShape = RoundedCornerShape(14.dp)
+                Column(
+                    modifier = Modifier
+                        .width(124.dp)
+                        .clip(cardShape)
+                        .clickable { onPick(track) },
+                ) {
+                    Artwork(
+                        uri = covers.coverUri(track.id) ?: track.artworkUri,
+                        shape = cardShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(cardShape),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = track.title.ifBlank { stringResource(R.string.unknown_title) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitleFor(track),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

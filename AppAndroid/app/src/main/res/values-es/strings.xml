@@ -123,4 +123,25 @@
     <string name="sort_artist">Artista</string>
     <string name="sort_duration">Duración</string>
     <string name="sort_most_played">Más escuchadas</string>
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="search_top_artists">Artistas destacados</string>
+    <string name="home_most_played">Más escuchadas</string>
+    <string name="home_recently_added">Recién agregadas</string>
+    <string name="home_plays_count">%1$d reprod.</string>
+    <string name="playback_speed_title">Velocidad de reproducción</string>
+    <string name="skip_silence_title">Omitir silencios</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_details">Detalles del archivo</string>
+    <string name="details_title">Detalles de la canción</string>
+    <string name="details_album">Álbum</string>
+    <string name="details_artist">Artista</string>
+    <string name="details_duration">Duración</string>
+    <string name="details_folder">Carpeta</string>
+    <string name="details_path">Ubicación</string>
+    <string name="settings_theme_title">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="crossfade_title">Transición suave (Crossfade)</string>
+    <string name="crossfade_seconds">%1$d s</string>
 </resources>

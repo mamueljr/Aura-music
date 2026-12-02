@@ -123,4 +123,25 @@
     <string name="sort_artist">Artist</string>
     <string name="sort_duration">Duration</string>
     <string name="sort_most_played">Most played</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_top_artists">Top artists</string>
+    <string name="home_most_played">Most played</string>
+    <string name="home_recently_added">Recently added</string>
+    <string name="home_plays_count">%1$d plays</string>
+    <string name="playback_speed_title">Playback speed</string>
+    <string name="skip_silence_title">Skip silence</string>
+    <string name="action_share">Share</string>
+    <string name="action_details">File details</string>
+    <string name="details_title">Song details</string>
+    <string name="details_album">Album</string>
+    <string name="details_artist">Artist</string>
+    <string name="details_duration">Duration</string>
+    <string name="details_folder">Folder</string>
+    <string name="details_path">Location</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="crossfade_title">Crossfade</string>
+    <string name="crossfade_seconds">%1$d s</string>
 </resources>

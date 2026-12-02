@@ -24,6 +24,10 @@ data class AudioEffectsState(
     val presets: List<String> = emptyList(),
     val activePreset: Int = -1,
     val bassStrength: Short = 0,
+    val playbackSpeed: Float = 1.0f,
+    val skipSilence: Boolean = false,
+    val crossfadeEnabled: Boolean = false,
+    val crossfadeSeconds: Int = 5,
 )
 
 object AudioEffectsManager {
@@ -33,6 +37,10 @@ object AudioEffectsManager {
     private const val KEY_PRESET = "active_preset"
     private const val KEY_BASS = "bass_strength"
     private const val KEY_BAND_PREFIX = "band_"
+    private const val KEY_SPEED = "playback_speed"
+    private const val KEY_SKIP_SILENCE = "skip_silence"
+    private const val KEY_CROSSFADE_ENABLED = "crossfade_enabled"
+    private const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
 
     private var prefs: SharedPreferences? = null
     private var equalizer: Equalizer? = null
@@ -46,11 +54,38 @@ object AudioEffectsManager {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = p
+        val savedFadeSec = p.getInt(KEY_CROSSFADE_SECONDS, 5)
         _state.value = _state.value.copy(
             enabled = p.getBoolean(KEY_ENABLED, false),
             activePreset = p.getInt(KEY_PRESET, -1),
             bassStrength = p.getInt(KEY_BASS, 0).coerceIn(0, 1000).toShort(),
+            playbackSpeed = p.getFloat(KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f),
+            skipSilence = p.getBoolean(KEY_SKIP_SILENCE, false),
+            crossfadeEnabled = p.getBoolean(KEY_CROSSFADE_ENABLED, false),
+            crossfadeSeconds = if (savedFadeSec in listOf(5, 7, 9, 11, 15)) savedFadeSec else 5,
         )
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        prefs?.edit()?.putFloat(KEY_SPEED, clamped)?.apply()
+        _state.value = _state.value.copy(playbackSpeed = clamped)
+    }
+
+    fun setSkipSilence(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_SKIP_SILENCE, enabled)?.apply()
+        _state.value = _state.value.copy(skipSilence = enabled)
+    }
+
+    fun setCrossfadeEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_CROSSFADE_ENABLED, enabled)?.apply()
+        _state.value = _state.value.copy(crossfadeEnabled = enabled)
+    }
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        val valid = if (seconds in listOf(5, 7, 9, 11, 15)) seconds else 5
+        prefs?.edit()?.putInt(KEY_CROSSFADE_SECONDS, valid)?.apply()
+        _state.value = _state.value.copy(crossfadeSeconds = valid)
     }
 
     fun attach(audioSessionId: Int) {
@@ -191,7 +226,7 @@ object AudioEffectsManager {
         } else {
             emptyList()
         }
-        _state.value = AudioEffectsState(
+        _state.value = _state.value.copy(
             available = eq != null || (bb?.strengthSupported == true),
             bassAvailable = bb?.strengthSupported == true,
             enabled = eq?.enabled ?: bb?.enabled ?: _state.value.enabled,

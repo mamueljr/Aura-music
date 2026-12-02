@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -44,15 +45,18 @@ import com.esiscom.music.BuildConfig
 import com.esiscom.music.EsiscomApp
 import com.esiscom.music.R
 import com.esiscom.music.data.CoverStyle
+import com.esiscom.music.data.ThemeMode
 import com.esiscom.music.ui.components.BigButton
 import com.esiscom.music.ui.components.ListCard
 
 @Composable
 fun SettingsScreen(app: EsiscomApp, onOpenAbout: () -> Unit) {
     val coverStyle by app.visualPrefs.style.collectAsStateWithLifecycle()
+    val themeMode by app.visualPrefs.themeMode.collectAsStateWithLifecycle()
     val filterConfig by app.libraryFilter.config.collectAsStateWithLifecycle()
     val folders by app.library.folders.collectAsStateWithLifecycle()
     var pickingStyle by remember { mutableStateOf(false) }
+    var pickingTheme by remember { mutableStateOf(false) }
     var pickingDuration by remember { mutableStateOf(false) }
     var pickingFolders by remember { mutableStateOf(false) }
 
@@ -97,6 +101,12 @@ fun SettingsScreen(app: EsiscomApp, onOpenAbout: () -> Unit) {
             title = stringResource(R.string.settings_folders_title),
             subtitle = stringResource(R.string.settings_folders_subtitle, enabledFolderCount, folders.size),
             onClick = { pickingFolders = true },
+        )
+        ListCard(
+            icon = Icons.Filled.Brightness6,
+            title = stringResource(R.string.settings_theme_title),
+            subtitle = stringResource(themeMode.labelRes()),
+            onClick = { pickingTheme = true },
         )
         ListCard(
             icon = Icons.Filled.GraphicEq,
@@ -257,6 +267,38 @@ fun SettingsScreen(app: EsiscomApp, onOpenAbout: () -> Unit) {
             },
         )
     }
+
+    if (pickingTheme) {
+        AlertDialog(
+            onDismissRequest = { pickingTheme = false },
+            title = { Text(stringResource(R.string.settings_theme_title)) },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { mode ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    app.visualPrefs.setThemeMode(mode)
+                                    pickingTheme = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = mode == themeMode, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(mode.labelRes()), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickingTheme = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 private fun CoverStyle.labelRes(): Int = when (this) {
@@ -264,4 +306,10 @@ private fun CoverStyle.labelRes(): Int = when (this) {
     CoverStyle.EQUALIZER -> R.string.style_equalizer
     CoverStyle.PULSE -> R.string.style_pulse
     CoverStyle.VINYL -> R.string.style_vinyl
+}
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.string.theme_system
+    ThemeMode.DARK -> R.string.theme_dark
+    ThemeMode.LIGHT -> R.string.theme_light
 }

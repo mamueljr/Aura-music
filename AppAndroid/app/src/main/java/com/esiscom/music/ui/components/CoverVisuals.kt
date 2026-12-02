@@ -35,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -105,6 +106,7 @@ fun SpinningVinylCover(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize(0.58f)
+                    .graphicsLayer { rotationZ = angle }
                     .clip(CircleShape)
                     .border(2.dp, Color.White.copy(alpha = 0.18f), CircleShape),
             )

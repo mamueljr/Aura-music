@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaLibraryService() {
 
     private var librarySession: MediaLibrarySession? = null
+    private var crossfadeController: CrossfadeController? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var resumePrefs: SharedPreferences
@@ -69,6 +70,10 @@ class PlaybackService : MediaLibraryService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        val crossfade = CrossfadeController(this, player, mainScope)
+        crossfadeController = crossfade
+        crossfade.start()
+
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 AudioEffectsManager.attach(audioSessionId)
@@ -81,8 +86,21 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying) saveResumeState(player)
+                if (!isPlaying) {
+                    crossfade.cancelFade()
+                    saveResumeState(player)
+                }
                 syncWidget(player)
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    crossfade.cancelFade()
+                }
             }
         })
         AudioEffectsManager.attach(player.audioSessionId)
@@ -95,6 +113,13 @@ class PlaybackService : MediaLibraryService() {
             app.userData.favoriteIds.collect { ids ->
                 favoriteIdsCache = ids
                 updateFavoriteCustomLayout(player)
+            }
+        }
+        mainScope.launch {
+            AudioEffectsManager.state.collect { fx ->
+                player.setPlaybackSpeed(fx.playbackSpeed)
+                player.skipSilenceEnabled = fx.skipSilence
+                crossfade.updateConfig(fx.crossfadeEnabled, fx.crossfadeSeconds)
             }
         }
         updateFavoriteCustomLayout(player)
@@ -127,6 +152,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         librarySession?.player?.let { saveResumeState(it) }
+        crossfadeController?.release()
+        crossfadeController = null
         SleepTimerManager.detach()
         AudioEffectsManager.release()
         librarySession?.run {
@@ -242,15 +269,8 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private suspend fun searchTracks(query: String): List<Track> {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) return emptyList()
-        return loadTracks().filter {
-            it.title.lowercase().contains(q) ||
-                it.artist.lowercase().contains(q) ||
-                it.album.lowercase().contains(q)
-        }
-    }
+    private suspend fun searchTracks(query: String): List<Track> =
+        com.esiscom.music.data.SearchUtils.filterTracks(loadTracks(), query)
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
 
