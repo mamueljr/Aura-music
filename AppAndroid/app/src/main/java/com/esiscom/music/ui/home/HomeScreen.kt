@@ -106,7 +106,7 @@ fun HomeScreen(app: EsiscomApp) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,7 +120,6 @@ fun HomeScreen(app: EsiscomApp) {
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = if (loading && tracks.isEmpty()) {
@@ -128,7 +127,7 @@ fun HomeScreen(app: EsiscomApp) {
                         } else {
                             stringResource(R.string.library_count, tracks.size)
                         },
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -137,25 +136,18 @@ fun HomeScreen(app: EsiscomApp) {
 
         playerState.title?.let { activeTitle ->
             item {
-                val cardShape = RoundedCornerShape(20.dp)
+                val cardShape = RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(cardShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                ),
-                            ),
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), cardShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, cardShape)
                         .clickable { app.player.togglePlayPause() }
                         .padding(16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val artShape = RoundedCornerShape(14.dp)
+                        val artShape = RoundedCornerShape(8.dp)
                         Artwork(
                             uri = covers.coverUri(playerState.mediaId) ?: playerState.artworkUri,
                             animated = true,
@@ -163,21 +155,20 @@ fun HomeScreen(app: EsiscomApp) {
                             shape = artShape,
                             modifier = Modifier
                                 .size(64.dp)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, artShape)
                                 .clip(artShape),
                         )
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.now_playing).uppercase(),
+                                text = stringResource(R.string.now_playing),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.SemiBold,
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = activeTitle,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 modifier = Modifier.basicMarquee(
                                     iterations = Int.MAX_VALUE,
@@ -194,8 +185,9 @@ fun HomeScreen(app: EsiscomApp) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
                         Surface(
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(44.dp),
                         ) {
@@ -204,6 +196,7 @@ fun HomeScreen(app: EsiscomApp) {
                                     imageVector = if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
                         }
@@ -220,26 +213,26 @@ fun HomeScreen(app: EsiscomApp) {
                 Button(
                     onClick = { app.player.playTracks(tracks, 0) },
                     enabled = tracks.isNotEmpty(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp),
+                        .height(48.dp),
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_play_all), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_play_all))
                 }
                 FilledTonalButton(
                     onClick = { app.player.playTracks(tracks, 0, shuffle = true) },
                     enabled = tracks.isNotEmpty(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp),
+                        .height(48.dp),
                 ) {
-                    Icon(Icons.Filled.Shuffle, contentDescription = null)
+                    Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_shuffle), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_shuffle))
                 }
             }
         }

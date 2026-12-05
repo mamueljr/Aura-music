@@ -20,9 +20,12 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,7 +140,11 @@ private fun MainScaffold(app: EsiscomApp) {
                             onPrevious = { app.player.previous() },
                         )
                     }
-                    NavigationBar {
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                    ) {
                         Tab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = tab.isSelectedFor(currentRoute),
@@ -148,13 +155,20 @@ private fun MainScaffold(app: EsiscomApp) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(28.dp)) },
+                                icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
                                 label = {
                                     Text(
                                         stringResource(tab.labelRes),
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelSmall,
                                     )
                                 },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.secondary,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
                             )
                         }
                     }

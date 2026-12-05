@@ -41,8 +41,11 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.esiscom.music.data.CoverStyle
 import com.esiscom.music.player.AudioAnalysis
+import com.esiscom.music.ui.theme.EsiscomAmber
 import com.esiscom.music.ui.theme.EsiscomBackground
 import com.esiscom.music.ui.theme.EsiscomCyan
+import com.esiscom.music.ui.theme.EsiscomPeakRed
+import com.esiscom.music.ui.theme.EsiscomPhosphor
 import com.esiscom.music.ui.theme.EsiscomViolet
 import com.esiscom.music.ui.theme.EsiscomVioletLight
 import kotlin.math.abs
@@ -251,35 +254,39 @@ fun EqualizerBars(
     }
 
     Canvas(modifier = modifier) {
-        val gap = (size.width / (count * 3.2f)).coerceIn(3f, 9f)
-        val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(3f)
-        val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+        val gap = (size.width / (count * 3.4f)).coerceIn(2.dp.toPx(), 6.dp.toPx())
+        val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(3.dp.toPx())
+        val segmentGap = 1.5.dp.toPx()
+        val segmentCount = 10
+        val segmentHeight = ((size.height - segmentGap * (segmentCount - 1)) / segmentCount).coerceAtLeast(1.5.dp.toPx())
+        val radius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
 
         heights.forEachIndexed { i, h ->
-            val pos = if (count > 1) i / (count - 1f) else 0f
-            val baseColor = lerp(EsiscomViolet, EsiscomCyan, pos)
-            val topColor = lerp(EsiscomVioletLight, EsiscomCyan, pos)
-            val barHeight = (size.height * h).coerceAtLeast(barWidth)
             val x = i * (barWidth + gap)
-            val y = size.height - barHeight
+            val litSegments = (h * segmentCount).toInt().coerceIn(if (playing) 1 else 0, segmentCount)
 
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(topColor, baseColor.copy(alpha = 0.72f), baseColor.copy(alpha = 0.28f)),
-                    startY = y,
-                    endY = size.height,
-                ),
-                topLeft = Offset(x, y),
-                size = Size(barWidth, barHeight),
-                cornerRadius = radius,
-            )
+            for (seg in 0 until segmentCount) {
+                val segY = size.height - (seg + 1) * segmentHeight - seg * segmentGap
+                val segColor = when {
+                    seg >= segmentCount - 2 -> EsiscomPeakRed
+                    seg >= segmentCount - 5 -> EsiscomAmber
+                    else -> EsiscomPhosphor
+                }
+                val isLit = seg < litSegments
+                drawRoundRect(
+                    color = if (isLit) segColor else segColor.copy(alpha = 0.08f),
+                    topLeft = Offset(x, segY),
+                    size = Size(barWidth, segmentHeight),
+                    cornerRadius = radius,
+                )
+            }
 
             if (showPeaks) {
-                val peakY = (size.height * (1f - peaks[i])).coerceIn(0f, size.height - 4f)
+                val peakY = (size.height * (1f - peaks[i])).coerceIn(0f, size.height - 2.dp.toPx())
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = EsiscomAmber,
                     topLeft = Offset(x, peakY),
-                    size = Size(barWidth, 2.5.dp.toPx().coerceAtMost(barWidth)),
+                    size = Size(barWidth, 2.dp.toPx()),
                     cornerRadius = radius,
                 )
             }

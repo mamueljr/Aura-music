@@ -26,8 +26,8 @@ data class CoverColors(
     val accent: Color,
 )
 
-private val DefaultBackdrop = Color(0xFF211842)
-private val DefaultAccent = EsiscomCyan
+private val DefaultBackdrop = EsiscomSurface
+private val DefaultAccent = EsiscomPhosphor
 
 @Composable
 fun rememberCoverColors(uri: Uri?): CoverColors {
@@ -46,8 +46,8 @@ fun rememberCoverColors(uri: Uri?): CoverColors {
         targetAccent = extracted?.accent ?: DefaultAccent
     }
 
-    val backdrop by animateColorAsState(targetBackdrop, tween(500), label = "coverBackdrop")
-    val accent by animateColorAsState(targetAccent, tween(500), label = "coverAccent")
+    val backdrop by animateColorAsState(targetBackdrop, tween(350), label = "coverBackdrop")
+    val accent by animateColorAsState(targetAccent, tween(350), label = "coverAccent")
     return CoverColors(backdrop = backdrop, accent = accent)
 }
 
@@ -68,7 +68,7 @@ private suspend fun extractPalette(context: android.content.Context, uri: Uri): 
             val rawAccent = palette.vibrantSwatch?.rgb
                 ?: palette.lightVibrantSwatch?.rgb
                 ?: palette.mutedSwatch?.rgb
-            val backdrop = rawBg?.let { lerp(Color(it), EsiscomBackground, 0.42f) } ?: DefaultBackdrop
+            val backdrop = rawBg?.let { lerp(Color(it), EsiscomBackground, 0.72f) } ?: DefaultBackdrop
             val accent = rawAccent?.let { Color(it) } ?: DefaultAccent
             CoverColors(backdrop = backdrop, accent = accent)
         } catch (_: Exception) {
